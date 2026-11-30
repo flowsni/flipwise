@@ -1,10 +1,10 @@
 import { motion, useReducedMotion } from 'motion/react'
 import { useState } from 'react'
 import { Button, cx, flipSpring, shortcutsBlocked, useWindowKeydown } from '@/design'
+import type { Feedback } from '@/features/learn/learnEngine'
 import { SpeakButton } from '@/features/tts/SpeakButton'
 import { t } from '@/i18n/ru'
 import { fitClass } from '@/lib'
-import type { Feedback } from './types'
 
 export function FlashAnswer({
   prompt,

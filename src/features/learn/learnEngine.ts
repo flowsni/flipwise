@@ -49,6 +49,16 @@ export interface LearnState {
   roundOver: boolean
   /** The current question was answered; feedback is showing and `nextQuestion` must run next. */
   answered?: boolean
+  /** Saved with the session, so leaving the page keeps the verdict and «Я был прав». */
+  feedback?: Feedback
+}
+
+export interface Feedback {
+  correct: boolean
+  match: MatchResult
+  response: string
+  /** State before the answer, for «Я был прав». */
+  before: LearnState
 }
 
 export interface AnswerOutcome {
@@ -116,14 +126,6 @@ export function acceptLearnSession(s: Partial<LearnState>): boolean {
   return (s.version === 1 || s.version === 2) && !!s.order?.length
 }
 
-/** Overall progress 0..1: every card needs one correct answer per ladder step. */
-export function overallProgress(state: LearnState): number {
-  if (!state.order.length) return 1
-  const steps = ladderOf(state).length
-  const sum = state.order.reduce((acc, id) => acc + Math.min(state.stage[id] ?? 0, steps), 0)
-  return sum / (state.order.length * steps)
-}
-
 /** Cards of the current round already answered correctly (a wrong answer puts a card back). */
 export function roundProgress(state: LearnState): { done: number; total: number } {
   const { queue, total } = state.round
@@ -157,7 +159,7 @@ export function startRound(
 
 function withQuestion(state: LearnState, cards: readonly LearnCard[], rng: Rng): LearnState {
   const cardId = state.round.queue[0]
-  if (!cardId) return { ...state, current: null, roundOver: true }
+  if (!cardId) return { ...state, current: null, roundOver: true, feedback: undefined }
   const byId = new Map(cards.map((c) => [c.id, c]))
   const card = byId.get(cardId)
   if (!card) {
@@ -182,7 +184,7 @@ function withQuestion(state: LearnState, cards: readonly LearnCard[], rng: Rng):
     const pool = cards.filter((c) => c.id !== cardId).map((c) => answerOf(c, side))
     question.options = shuffle([answer, ...pickDistractors(answer, pool, CHOICES - 1, rng)], rng)
   }
-  return { ...state, current: question, answered: false }
+  return { ...state, current: question, answered: false, feedback: undefined }
 }
 
 /**
@@ -273,6 +275,8 @@ export function nextQuestion(
   cards: readonly LearnCard[],
   rng: Rng = Math.random,
 ): LearnState {
-  if (state.round.queue.length === 0) return { ...state, current: null, roundOver: true }
+  if (state.round.queue.length === 0) {
+    return { ...state, current: null, roundOver: true, feedback: undefined }
+  }
   return withQuestion(state, cards, rng)
 }

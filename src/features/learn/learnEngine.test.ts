@@ -8,7 +8,6 @@ import {
   isLearned,
   type LearnType,
   nextQuestion,
-  overallProgress,
   overrideLastWrong,
   persistedStage,
   ROUND_SIZE,
@@ -88,7 +87,6 @@ describe('learn engine', () => {
       s = nextQuestion(answerCorrectly(s).state, cards, rng)
     }
     expect(isFinished(s)).toBe(true)
-    expect(overallProgress(s)).toBe(1)
     expect(s.round.number).toBeGreaterThan(2)
   })
 
@@ -143,6 +141,16 @@ describe('answered flag', () => {
     expect(after.answered).toBe(true)
     expect(nextQuestion(after, cards, seededRng(13)).answered).toBe(false)
   })
+  it('drops the saved feedback on the next question and at the end of a round', () => {
+    for (const deck of [cards, cards.slice(0, 1)]) {
+      const s = createLearnState(deck, 'definition', ['choice', 'written'], seededRng(12))
+      const { state, correct, match } = submitAnswer(s, s.current!.answer)
+      const feedback = { correct, match, response: s.current!.answer, before: s }
+      const next = nextQuestion({ ...state, feedback }, deck, seededRng(13))
+      expect(next.roundOver).toBe(deck.length === 1)
+      expect(next.feedback).toBeUndefined()
+    }
+  })
 })
 
 describe('roundProgress', () => {
@@ -184,13 +192,12 @@ describe('question types', () => {
     expect(bad.correct).toBe(false)
     expect(bad.state.stage[id]).toBe(0)
   })
-  it('three types: progress and persisted stage cover every step', () => {
+  it('three types: persisted stage covers every step', () => {
     const types: LearnType[] = ['flashcard', 'choice', 'written']
     const s = createLearnState(cards.slice(0, 2), 'definition', types, seededRng(7))
     const id = s.order[0] as string
     const at = (n: number) => ({ ...s, stage: { [id]: n } })
     expect([0, 1, 2, 3].map((n) => persistedStage(at(n), id))).toEqual([0, 1, 1, 2])
-    expect(overallProgress(at(3))).toBeCloseTo(3 / 6)
   })
   it('reads a v1 save without types as choice → written', () => {
     const { types: _drop, ...old } = createLearnState(cards, 'definition', ['choice'], seededRng(8))
