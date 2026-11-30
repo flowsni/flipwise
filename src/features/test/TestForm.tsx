@@ -44,34 +44,13 @@ export function TestForm({
   const goToFirstUnanswered = () => {
     const first = skipped[0]
     const group = first && groups.current.get(first.id)
-    const form = group?.form
-    if (!group || !form) return
+    if (!group) return
     group.focus({ preventScroll: true })
-    const { top, height } = group.getBoundingClientRect()
-    const viewport = window.visualViewport
-    const viewportTop = viewport?.offsetTop ?? 0
-    const headerBottom = Math.max(
-      viewportTop,
-      headerRef.current?.getBoundingClientRect().bottom ?? 0,
-    )
-    const available = viewportTop + (viewport?.height ?? window.innerHeight) - headerBottom
-    const target = Math.max(
-      0,
-      window.scrollY + top - headerBottom - Math.max(0, (available - height) / 2),
-    )
-    const page = document.documentElement
-    const previousPadding = Number.parseFloat(form.style.paddingBottom) || 0
-    // On a short page, the shell fills the viewport even when the form ends earlier.
-    const contentBottom =
-      page.scrollHeight > page.clientHeight
-        ? page.scrollHeight
-        : form.getBoundingClientRect().bottom + window.scrollY
-    const padding =
-      target > 0
-        ? Math.max(0, Math.ceil(target + page.clientHeight - contentBottom + previousPadding))
-        : 0
-    form.style.paddingBottom = padding ? `${padding}px` : ''
-    window.scrollTo({ top: target })
+    const headerBottom = headerRef.current?.getBoundingClientRect().bottom ?? 0
+    const available = (window.visualViewport?.height ?? window.innerHeight) - headerBottom
+    group.style.scrollMarginTop = `${headerBottom}px`
+    // "nearest" can show the bottom of a tall question when jumping back up.
+    group.scrollIntoView({ block: group.offsetHeight > available ? 'start' : 'nearest' })
   }
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: jump once per restored form, never on answer edits

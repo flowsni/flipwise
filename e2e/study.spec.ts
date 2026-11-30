@@ -207,7 +207,7 @@ test('a selected blank option survives resuming and scores as answered', async (
   await expect(page.getByText('пустая сторона', { exact: true })).toBeVisible()
 })
 
-test('the last unanswered question can reach the center below the sticky header', async ({
+test('jumping to the last unanswered question leaves no extra space under the form', async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1280, height: 900 })
@@ -219,19 +219,20 @@ test('the last unanswered question can reach the center below the sticky header'
   }
   const counter = page.getByRole('button', { name: 'Без ответа: 1' })
   const last = testQuestion(page, 6, 6)
-  for (let jump = 0; jump < 2; jump++) {
-    await counter.click()
-    await expect(last).toBeFocused()
-    await expect
-      .poll(() =>
-        last.evaluate((el) => {
-          const { top, bottom } = el.getBoundingClientRect()
-          const headerBottom = document.querySelector('header')!.getBoundingClientRect().bottom
-          return Math.abs((top + bottom - headerBottom - window.innerHeight) / 2)
-        }),
-      )
-      .toBeLessThan(2)
-  }
+  const pageHeight = () => page.evaluate(() => document.documentElement.scrollHeight)
+  const originalHeight = await pageHeight()
+  await counter.click()
+  await expect(last).toBeFocused()
+  await expect(last).toBeInViewport({ ratio: 1 })
+  expect(await pageHeight()).toBe(originalHeight)
+
+  await last.getByRole('textbox').fill('ответ')
+  await expect(counter).toBeHidden()
+  const submit = page.getByRole('button', { name: 'Завершить тест' })
+  const footerGap = await submit.evaluate(
+    (el) => document.documentElement.scrollHeight - (el.getBoundingClientRect().bottom + scrollY),
+  )
+  expect(footerGap).toBeLessThanOrEqual(34)
 })
 
 test('continue and the skipped counter focus the first tall unanswered question below the header', async ({
