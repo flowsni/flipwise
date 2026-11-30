@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Button, cx, Input } from '@/design'
+import type { Feedback } from '@/features/learn/learnEngine'
 import { t } from '@/i18n/ru'
-import type { Feedback } from './types'
 
 export function WrittenAnswer({
   feedback,
@@ -12,7 +12,7 @@ export function WrittenAnswer({
   answerLang: string
   onAnswer: (response: string) => void
 }) {
-  const [text, setText] = useState('')
+  const [text, setText] = useState(feedback?.response ?? '')
   const inputRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => inputRef.current?.focus(), [])

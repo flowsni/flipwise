@@ -1,5 +1,5 @@
 import { AnimatePresence } from 'motion/react'
-import { useCallback, useState } from 'react'
+import { useCallback } from 'react'
 import { NotFound } from '@/app/RouteError'
 import { useBack } from '@/app/useBack'
 import {
@@ -10,7 +10,6 @@ import {
   type Progress,
   recordAnswer,
 } from '@/db'
-import { IconRefresh, Menu, useToast } from '@/design'
 import { langOf, MIN_CARDS, promptLangOf } from '@/features/study/cards'
 import { StudyShell } from '@/features/study/StudyShell'
 import { type ScopeOptions, selectStudyCards } from '@/features/study/scope'
@@ -19,7 +18,8 @@ import { useStudyRoute } from '@/features/study/useStudyRoute'
 import { useStudySession } from '@/features/study/useStudySession'
 import { t } from '@/i18n/ru'
 import { useSetting } from '@/lib'
-import { LearnSetup, TYPE_LABELS } from './LearnSetup'
+import { LearnMenu } from './LearnMenu'
+import { LearnSetup } from './LearnSetup'
 import { Finished, RoundSummary } from './LearnSummaries'
 import {
   acceptLearnSession,
@@ -30,7 +30,6 @@ import {
   type LearnState,
   type LearnType,
   nextQuestion,
-  overallProgress,
   overrideLastWrong,
   persistedStage,
   roundProgress,
@@ -39,7 +38,6 @@ import {
   typesOf,
 } from './learnEngine'
 import { QuestionView } from './QuestionView'
-import type { Feedback } from './QuestionView/types'
 
 export function LearnPage() {
   // MIN_CARDS is about distractors, so it is checked on the deck; a scope may hold one card.
@@ -62,30 +60,26 @@ function Learn({
   progress: Map<string, Progress>
 }) {
   const back = useBack(`/deck/${deck.id}`)
-  const toast = useToast()
   const [answerWith, setAnswerWith] = useSetting<AnswerSide>('learn.answerWith', 'definition')
   const [types, setTypes] = useSetting<LearnType[]>('learn.types', ['choice', 'written'])
-  const [feedback, setFeedback] = useState<Feedback | null>(null)
   const answerLang = langOf(deck, answerWith)
   const promptLang = promptLangOf(deck, answerWith)
 
   const revive = (saved: LearnState): LearnState => {
     if (saved.answerWith !== answerWith) setAnswerWith(saved.answerWith)
-    // A session saved while feedback was showing already counted that answer: move on.
-    // Also re-ask when the pending card was deleted while the session was paused.
-    const pendingOk =
-      saved.current && !saved.answered && cards.some((c) => c.id === saved.current?.cardId)
-    return pendingOk || saved.roundOver ? saved : nextQuestion(saved, cards)
+    // The pending card may have been deleted while the session was paused: then move on.
+    // So does an answered question saved without its feedback: that answer is already counted.
+    const alive = cards.some((c) => c.id === saved.current?.cardId)
+    const resumable = alive && (!saved.answered || !!saved.feedback)
+    return resumable || saved.roundOver ? saved : nextQuestion(saved, cards)
   }
   const { state, persist, ready, discarded } = useStudySession<LearnState>(deck.id, 'learn', {
     accept: acceptLearnSession,
     unfinished: learnUnfinished,
     revive,
   })
-  const offerUndo = useRestartUndo(discarded, (s) => {
-    setFeedback(null)
-    persist(revive(s))
-  })
+  const offerUndo = useRestartUndo(discarded, (s) => persist(revive(s)))
+  const feedback = state?.feedback ?? null
 
   const start = (options: ScopeOptions) => {
     const ids = selectStudyCards(cards, progress, options)
@@ -104,7 +98,6 @@ function Learn({
   const restart = (side: AnswerSide = answerWith) => {
     if (!state) return
     if (!isFinished(state)) offerUndo(state)
-    setFeedback(null)
     persist(createLearnState(cards, side, typesOf(state), Math.random, {}, state.order))
   }
 
@@ -113,8 +106,8 @@ function Learn({
     const outcome = submitAnswer(state, response, answerLang)
     const id = state.current.cardId
     recordAnswer(id, deck.id, outcome.correct, persistedStage(outcome.state, id))
-    setFeedback({ correct: outcome.correct, match: outcome.match, response, before: state })
-    persist(outcome.state)
+    const { correct, match } = outcome
+    persist({ ...outcome.state, feedback: { correct, match, response, before: state } })
   }
 
   const iWasRight = () => {
@@ -122,13 +115,11 @@ function Learn({
     const s = overrideLastWrong(feedback.before)
     const id = feedback.before.current!.cardId
     overrideWrong(id, deck.id, persistedStage(s, id))
-    setFeedback({ ...feedback, correct: true, match: { verdict: 'correct' } })
-    persist(s)
+    persist({ ...s, feedback: { ...feedback, correct: true, match: { verdict: 'correct' } } })
   }
 
   const advance = useCallback(() => {
     if (!state) return
-    setFeedback(null)
     persist(nextQuestion(state, cards))
   }, [state, cards, persist])
 
@@ -152,7 +143,7 @@ function Learn({
 
   const finished = isFinished(state)
   const round = roundProgress(state)
-  const phase = finished ? 'done' : state.roundOver && !feedback ? 'round' : 'question'
+  const phase = finished ? 'done' : state.roundOver ? 'round' : 'question'
   const byId = new Map(cards.map((c) => [c.id, c]))
   // The other side of a card, looked up by the answer text of an option that was picked.
   const translate = (option: string) => {
@@ -164,51 +155,21 @@ function Learn({
     <StudyShell
       roomy
       onClose={back}
-      progress={overallProgress(state)}
+      progress={finished ? 1 : round.total ? round.done / round.total : 0}
       label={t.study.roundProgress(state.round.number, round.done, round.total)}
       menu={
-        <Menu
-          label={t.study.options}
-          sections={[
-            {
-              title: t.study.answerWith,
-              items: (['definition', 'term'] as const).map((side) => ({
-                label: side === 'definition' ? t.study.withDefinition : t.study.withTerm,
-                checked: answerWith === side,
-                onSelect: () => {
-                  if (answerWith === side) return
-                  setAnswerWith(side)
-                  restart(side)
-                },
-              })),
-            },
-            {
-              title: t.learn.types,
-              items: LEARN_TYPES.map((type) => {
-                const on = typesOf(state).includes(type)
-                return {
-                  label: TYPE_LABELS[type],
-                  checked: on,
-                  keepOpen: true,
-                  onSelect: () => {
-                    const next = on
-                      ? typesOf(state).filter((x) => x !== type)
-                      : [...typesOf(state), type]
-                    if (!next.length) {
-                      toast.show({ message: t.learn.needType, top: true })
-                      return
-                    }
-                    setTypes(next)
-                    setFeedback(null)
-                    persist(changeTypes(state, next, cards))
-                  },
-                }
-              }),
-            },
-            {
-              items: [{ label: t.deck.restart, icon: <IconRefresh />, onSelect: () => restart() }],
-            },
-          ]}
+        <LearnMenu
+          answerWith={answerWith}
+          onAnswerWith={(side) => {
+            setAnswerWith(side)
+            restart(side)
+          }}
+          types={typesOf(state)}
+          onTypes={(next) => {
+            setTypes(next)
+            persist(changeTypes(state, next, cards))
+          }}
+          onRestart={() => restart()}
         />
       }
     >

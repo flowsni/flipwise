@@ -1,9 +1,8 @@
 import { cleanup, render, screen } from '@testing-library/react'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
-import type { LearnState } from '@/features/learn/learnEngine'
+import type { Feedback, LearnState } from '@/features/learn/learnEngine'
 import { t } from '@/i18n/ru'
 import { QuestionView } from '.'
-import type { Feedback } from './types'
 
 const question = {
   kind: 'flashcard',

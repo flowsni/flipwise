@@ -44,7 +44,7 @@ export const ru = {
     restartLearn: 'Начать заучивание заново',
     restartTest: 'Начать тест заново',
     learnProgress: (round: number, done: number, total: number) =>
-      `Раунд ${round} · ${done} из ${total}`,
+      `Выучено ${done} из ${total} · раунд ${round}`,
     testProgress: (done: number, total: number) => `Отвечено ${done} из ${total}`,
     edit: 'Редактировать',
     import: 'Импорт',

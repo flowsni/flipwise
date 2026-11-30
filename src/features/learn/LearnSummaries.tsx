@@ -22,7 +22,7 @@ export function RoundSummary({
       initial={{ opacity: 0, scale: 0.97 }}
       animate={{ opacity: 1, scale: 1 }}
       exit={{ opacity: 0, transition: { duration: 0.12 } }}
-      className="flex flex-1 flex-col gap-6"
+      className="flex flex-1 flex-col justify-center gap-6"
     >
       <div className="text-center">
         <h1 className="text-2xl font-bold tracking-tight">{t.learn.roundDone(number)}</h1>
@@ -48,7 +48,7 @@ export function RoundSummary({
           ))}
         </ul>
       )}
-      <div className="mt-auto pb-2">
+      <div className="pb-2">
         <Button ref={ref} variant="primary" size="lg" block onClick={onNext}>
           {t.learn.nextRound}
         </Button>

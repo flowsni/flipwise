@@ -1,14 +1,13 @@
 import { motion, useAnimate, useReducedMotion } from 'motion/react'
 import { useEffect, useRef } from 'react'
 import { Button, cx, enterSpring, shortcutsBlocked, useWindowKeydown } from '@/design'
-import type { LearnState } from '@/features/learn/learnEngine'
+import type { Feedback, LearnState } from '@/features/learn/learnEngine'
 import { AnswerFeedback } from '@/features/study/AnswerFeedback'
 import { SpeakButton } from '@/features/tts/SpeakButton'
 import { t } from '@/i18n/ru'
 import { fitClass } from '@/lib'
 import { ChoiceOptions } from './ChoiceOptions'
 import { FlashAnswer } from './FlashAnswer'
-import type { Feedback } from './types'
 import { WrittenAnswer } from './WrittenAnswer'
 
 // A flashcard answer is the user's own call, so there is no verdict to read before moving on.

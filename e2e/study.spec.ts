@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, type Page, test } from '@playwright/test'
 import { openApp, seedDeck } from './helpers'
 
 test('a wrong choice in Learn does not move the options', async ({ page }) => {
@@ -104,6 +104,40 @@ test('switching types in the Learn menu keeps the session; «Заново» toas
   await expect(page.getByText('Начали заново')).toBeVisible()
   await page.locator('[aria-live]').getByRole('button', { name: 'Закрыть' }).click()
   await expect(page.getByText('Начали заново')).toBeHidden()
+})
+
+const savedResponse = (page: Page) =>
+  page.evaluate(async () => {
+    const db = await new Promise<IDBDatabase>((resolve) => {
+      const req = indexedDB.open('flipwise')
+      req.onsuccess = () => resolve(req.result)
+    })
+    const req = db.transaction('sessions').objectStore('sessions').get('big:learn')
+    await new Promise((resolve) => {
+      req.onsuccess = resolve
+    })
+    db.close()
+    return req.result?.state.feedback?.response
+  })
+
+test('Learn keeps «Неверно» and «Я был прав» across a reload', async ({ page }) => {
+  await openApp(page)
+  await seedDeck(page, 'big', 10)
+  await page.goto('/#/deck/big/learn')
+  await page.getByLabel('Выбор ответа').uncheck()
+  await page.getByRole('button', { name: 'Начать', exact: true }).click()
+  const input = page.getByRole('textbox', { name: 'Введите ответ' })
+  await input.fill('zzz')
+  await input.press('Enter')
+  await expect.poll(() => savedResponse(page)).toBe('zzz')
+  await page.reload()
+
+  await expect(page.getByRole('status')).toHaveText('Неверно')
+  await expect(input).toHaveValue('zzz')
+  await page.getByRole('button', { name: 'Я был прав' }).click()
+  // The answer now counts: the round counter and its bar move together.
+  const bar = page.getByRole('progressbar', { name: 'Раунд 1 · 1 из 7' })
+  await expect(bar).toHaveAttribute('aria-valuenow', '14')
 })
 
 test('«Заучивание» of the hard words studies only them', async ({ page }) => {

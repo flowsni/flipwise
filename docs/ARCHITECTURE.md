@@ -57,7 +57,7 @@ flowchart LR
 4. `useStudySession` → `useSavedSession` читает сессию. С `?fresh=1` старая сбрасывается и предлагается «Отменить».
 5. Сессии нет: `learn/LearnSetup.tsx` → выбор набора; `?scope=` важнее запомненного (`useStudyScope`, `study/StudyScopePicker.tsx`).
 6. Старт (`learn/LearnPage.tsx`): `selectStudyCards` → `createLearnState` → `persist` → `saveSession`.
-7. Ответ: `submitAnswer` → `recordAnswer` (прогресс карточки) + `persist` (сессия).
+7. Ответ: `submitAnswer` → `recordAnswer` (прогресс карточки) + `persist` (сессия вместе с `feedback`, поэтому после выхода снова видны вердикт и «Я был прав»).
 8. Все карточки выучены: `persist` удаляет сессию (`study/useSavedSession.ts`, `persistSession`).
 
 ## Движки
@@ -86,7 +86,7 @@ flowchart LR
 - Цикл импортов: `app/SettingsContext.tsx` → `settings/SettingsSheet` → `AiSection.tsx` → `useKeyCheck.ts` → `ai/AiErrorBox.tsx` → `app/SettingsContext.tsx`.
 - Папки зависят друг от друга: `app` ↔ features (`useBack`, `RouteError`, `SettingsContext`, `theme`), `study` ↔ `learn`/`test` (обратная сторона — `study/sessionProgress.ts`), `i18n` ↔ `lib` (`i18n/ru.ts`, `lib/languages.ts`).
 - Таблицы читаются мимо `db/hooks.ts`: `study/useSessionProgress.ts`, `flashcards/FlashcardsPage/useFlashSession.ts`, `search/SearchPage.tsx`, `ai/ExamplesSheet.tsx`. `lib/backup.ts` сам пишет в базу.
-- Файлы компонентов длиннее ~200 строк: `flashcards/SwipeCard.tsx` (268), `learn/LearnPage.tsx` (244), `ai/ExamplesSheet.tsx` (236), `decks/ImportSheet.tsx` (227), `flashcards/FlashcardsPage/index.tsx` (223), `decks/DeckEditor/index.tsx` (212), `learn/QuestionView/index.tsx` (210), `ai/BulkExamplesSheet.tsx` (209).
+- Файлы компонентов длиннее ~200 строк: `flashcards/SwipeCard.tsx` (268), `learn/LearnPage.tsx` (205), `ai/ExamplesSheet.tsx` (236), `decks/ImportSheet.tsx` (227), `flashcards/FlashcardsPage/index.tsx` (223), `decks/DeckEditor/index.tsx` (212), `learn/QuestionView/index.tsx` (210), `ai/BulkExamplesSheet.tsx` (209).
 - Тест длиннее ~300 строк: `decks/DeckEditor/index.test.tsx` (311).
 - Минимум карточек задан числом `2` вместо `MIN_CARDS`: `decks/DeckPage/ModeTiles.tsx`, `hard/HardStudyButtons.tsx`.
 - Импорт бэкапа «заменить» стирает все данные без «Отменить» (`settings/SettingsSheet/DataSection.tsx`, `lib/backup.ts`).

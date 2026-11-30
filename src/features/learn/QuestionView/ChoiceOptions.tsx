@@ -1,8 +1,7 @@
 import { motion, useReducedMotion } from 'motion/react'
 import { cx, IconCheck } from '@/design'
-import type { LearnState } from '@/features/learn/learnEngine'
+import type { Feedback, LearnState } from '@/features/learn/learnEngine'
 import { t } from '@/i18n/ru'
-import type { Feedback } from './types'
 
 export function ChoiceOptions({
   question,
