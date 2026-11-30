@@ -5,11 +5,11 @@ import { Button, SectionHeader } from '@/design'
 import { langOf } from '@/features/study/cards'
 import { ResultRing } from '@/features/study/ResultRing'
 import { t } from '@/i18n/ru'
-import { ResultRow, type Status } from './ResultRow'
-import { gradeTest } from './testGenerator'
+import { ResultRow } from './ResultRow'
+import { gradeTest, type TestStatus } from './testGenerator'
 import type { TestState } from './testState'
 
-const ORDER: Record<Status, number> = { wrong: 0, almost: 1, right: 2 }
+const ORDER: Record<TestStatus, number> = { wrong: 0, skipped: 1, almost: 2, right: 3 }
 
 export function TestResults({
   deck,
@@ -29,19 +29,12 @@ export function TestResults({
     () => gradeTest(state.questions, state.answers, answerLang, state.overrides),
     [state, answerLang],
   )
-  const rows = state.questions
-    .map((q) => {
-      const item = result.items.find((r) => r.questionId === q.id)
-      const status: Status = !item?.correct
-        ? 'wrong'
-        : item.match?.verdict === 'almost'
-          ? 'almost'
-          : 'right'
-      return { q, status, matched: item?.match?.matched ?? q.answer }
-    })
-    .sort((x, y) => ORDER[x.status] - ORDER[y.status])
-  const count = (s: Status) => rows.filter((r) => r.status === s).length
-  const mistakes = rows.filter((r) => r.status === 'wrong').map((r) => r.q)
+  const rows = result.items.toSorted((x, y) => ORDER[x.status] - ORDER[y.status])
+  const count = (status: TestStatus) => rows.filter((r) => r.status === status).length
+  const skipped = count('skipped')
+  const mistakes = [
+    ...new Set(rows.filter((r) => r.status === 'wrong').map((r) => r.question.cardId)),
+  ]
   const headingRef = useRef<HTMLHeadingElement>(null)
   useEffect(() => headingRef.current?.focus(), [])
 
@@ -70,6 +63,7 @@ export function TestResults({
           <span className="text-good">{t.test.rightCount(count('right'))}</span>
           <span className="text-sun-ink">{t.test.almostCount(count('almost'))}</span>
           <span className="text-bad">{t.test.wrongCount(count('wrong'))}</span>
+          {skipped > 0 && <span>{t.test.unanswered(skipped)}</span>}
         </p>
         <div className="mt-2 flex w-full flex-col gap-2 sm:flex-row">
           {mistakes.length > 0 && (
@@ -77,7 +71,7 @@ export function TestResults({
               variant="primary"
               size="lg"
               className="flex-1"
-              onClick={() => onRetakeMistakes([...new Set(mistakes.map((q) => q.cardId))])}
+              onClick={() => onRetakeMistakes(mistakes)}
             >
               {t.test.retakeMistakes}
             </Button>
@@ -96,12 +90,12 @@ export function TestResults({
       <section aria-labelledby="answers-title" className="flex flex-col gap-3">
         <SectionHeader id="answers-title" title={t.test.answers} />
         <ul className="flex flex-col gap-3">
-          {rows.map(({ q, status, matched }) => (
+          {rows.map(({ question: q, status, match }) => (
             <ResultRow
               key={q.id}
               q={q}
               status={status}
-              matched={matched}
+              matched={match?.matched}
               given={state.answers[q.id] ?? ''}
               answerLang={answerLang}
               onOverride={() => onOverride(q.id)}

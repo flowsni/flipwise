@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { LearnCard } from '@/features/study/cards'
 import { seededRng } from '@/lib'
-import { defaultQuestionCount, generateTest, gradeTest } from './testGenerator'
+import { defaultQuestionCount, generateTest, gradeTest, type TestQuestion } from './testGenerator'
 
 const cards: LearnCard[] = Array.from({ length: 8 }, (_, i) => ({
   id: `c${i}`,
@@ -73,14 +73,60 @@ describe('gradeTest', () => {
     expect(r.percent).toBe(67)
   })
 
-  it('treats unanswered as wrong and honours overrides', () => {
+  it('skips missing answers of every type and accepts a selected false answer', () => {
     const qs = generateTest(
       cards,
-      { count: 2, types: ['written'], answerWith: 'term' },
+      { count: 3, types: ['choice', 'truefalse', 'written'], answerWith: 'term' },
       seededRng(4),
     )
-    expect(gradeTest(qs, {}).correct).toBe(0)
-    expect(gradeTest(qs, {}, undefined, { [qs[0]!.id]: true }).correct).toBe(1)
+    const skipped = gradeTest(qs, {})
+    expect(skipped).toMatchObject({ correct: 0, total: 3, percent: 0 })
+    expect(skipped.items.map((item) => item.status)).toEqual(qs.map(() => 'skipped'))
+
+    const choice = qs.find((q) => q.type === 'choice')!
+    const written = qs.find((q) => q.type === 'written')!
+    const binary = qs.find((q) => q.type === 'truefalse')!
+    expect(gradeTest([written], { [written.id]: '' }).items[0]?.status).toBe('skipped')
+    const partial = gradeTest(
+      [choice, { ...binary, isTrue: false }, written],
+      { [binary.id]: 'false', [written.id]: ' \t ' },
+      undefined,
+      { [written.id]: true },
+    )
+    expect(partial).toMatchObject({ correct: 1, total: 3, percent: 33 })
+    expect(partial.items.map((item) => item.status)).toEqual(['skipped', 'right', 'skipped'])
+  })
+
+  it('distinguishes selecting a blank option from leaving it unanswered', () => {
+    const q: TestQuestion = {
+      id: 'q0',
+      cardId: 'c0',
+      type: 'choice',
+      prompt: 'house',
+      answer: '',
+      options: ['дом', ''],
+    }
+    expect(gradeTest([q], {}).items[0]?.status).toBe('skipped')
+    expect(gradeTest([q], { q0: '' }).items[0]?.status).toBe('right')
+  })
+
+  it('keeps typo details and accepts a manual correction for a wrong written answer', () => {
+    const q: TestQuestion = {
+      id: 'q0',
+      cardId: 'c0',
+      type: 'written',
+      prompt: 'дом',
+      answer: 'house',
+    }
+    expect(gradeTest([q], { q0: 'hosue' })).toMatchObject({
+      correct: 1,
+      items: [{ status: 'almost', match: { matched: 'house' } }],
+    })
+    expect(gradeTest([q], { q0: 'dog' }).items[0]?.status).toBe('wrong')
+    expect(gradeTest([q], { q0: 'dog' }, undefined, { q0: true })).toMatchObject({
+      correct: 1,
+      items: [{ status: 'right' }],
+    })
   })
 })
 

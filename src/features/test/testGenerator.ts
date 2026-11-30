@@ -28,10 +28,12 @@ export interface TestQuestion {
 }
 
 export interface TestResultItem {
-  questionId: string
-  correct: boolean
+  question: TestQuestion
+  status: TestStatus
   match?: MatchResult
 }
+
+export type TestStatus = 'right' | 'almost' | 'wrong' | 'skipped'
 
 export interface TestResult {
   items: TestResultItem[]
@@ -92,20 +94,24 @@ export function gradeTest(
   overrides: Readonly<Record<string, boolean>> = {},
 ): TestResult {
   const items = questions.map((q): TestResultItem => {
-    const given = answers[q.id] ?? ''
-    if (overrides[q.id]) return { questionId: q.id, correct: true }
-    if (q.type === 'choice') return { questionId: q.id, correct: given === q.answer }
-    if (q.type === 'truefalse') {
-      return { questionId: q.id, correct: given !== '' && (given === 'true') === q.isTrue }
+    if (!isAnswered(q, answers)) return { question: q, status: 'skipped' }
+    const given = answers[q.id]!
+    if (q.type === 'choice') {
+      return { question: q, status: given === q.answer ? 'right' : 'wrong' }
     }
+    if (q.type === 'truefalse') {
+      return { question: q, status: given === String(q.isTrue) ? 'right' : 'wrong' }
+    }
+    if (overrides[q.id]) return { question: q, status: 'right' }
     const match = matchAnswer(given, q.answer, lang)
-    return { questionId: q.id, correct: match.verdict !== 'wrong', match }
+    return { question: q, status: match.verdict === 'correct' ? 'right' : match.verdict, match }
   })
-  const correct = items.filter((i) => i.correct).length
+  const correct = items.filter(({ status }) => status === 'right' || status === 'almost').length
   const total = items.length
   return { items, correct, total, percent: total ? Math.round((correct / total) * 100) : 0 }
 }
 
 export function isAnswered(q: TestQuestion, answers: Readonly<Record<string, string>>): boolean {
-  return (answers[q.id] ?? '').trim() !== ''
+  const given = answers[q.id]
+  return q.type === 'choice' ? given !== undefined : (given ?? '').trim() !== ''
 }

@@ -1,7 +1,7 @@
 import { motion } from 'motion/react'
-import { useState } from 'react'
+import { type RefObject, useEffect, useRef, useState } from 'react'
 import type { Deck } from '@/db'
-import { Button, cx, Input } from '@/design'
+import { Button, cx, Input, Sheet } from '@/design'
 import { langOf, promptLangOf } from '@/features/study/cards'
 import { SpeakButton } from '@/features/tts/SpeakButton'
 import { t } from '@/i18n/ru'
@@ -11,11 +11,15 @@ import type { TestState } from './testState'
 export function TestForm({
   deck,
   state,
+  restored,
+  headerRef,
   onChange,
   onSubmit,
 }: {
   deck: Deck
   state: TestState
+  restored: boolean
+  headerRef: RefObject<HTMLElement | null>
   onChange: (answers: Record<string, string>) => void
   onSubmit: () => void
 }) {
@@ -23,16 +27,47 @@ export function TestForm({
   const promptLang = promptLangOf(deck, state.config.answerWith)
   const set = (id: string, value: string) => onChange({ ...state.answers, [id]: value })
   const lastWrittenId = state.questions.findLast((q) => q.type === 'written')?.id
-  const unanswered = state.questions.filter((q) => !isAnswered(q, state.answers)).length
-  // The first press only warns; it is armed for this exact number of unanswered questions.
-  const [armedFor, setArmedFor] = useState<number | null>(null)
-  const armed = unanswered > 0 && armedFor === unanswered
+  const skipped = state.questions.filter((q) => !isAnswered(q, state.answers))
+  const unanswered = skipped.length
+  const [confirming, setConfirming] = useState(false)
+  const confirmation = useRef<'closed' | 'open' | 'jump-after-close'>('closed')
+  const closeConfirmation = (action?: 'jump' | 'submit') => {
+    // The exiting sheet can still receive input until its animation finishes.
+    if (confirmation.current !== 'open') return
+    confirmation.current = action === 'jump' ? 'jump-after-close' : 'closed'
+    setConfirming(false)
+    if (action === 'submit') onSubmit()
+  }
+  const formRef = useRef<HTMLFormElement>(null)
+  const firstSkippedId = skipped[0]?.id
+  const goToFirstUnanswered = () => {
+    const group = formRef.current?.querySelector<HTMLFieldSetElement>('[data-first-unanswered]')
+    if (!group) return
+    group.focus({ preventScroll: true })
+    const headerBottom = headerRef.current?.getBoundingClientRect().bottom ?? 0
+    const available = (window.visualViewport?.height ?? window.innerHeight) - headerBottom
+    group.style.scrollMarginTop = `${headerBottom}px`
+    // "nearest" can show the bottom of a tall question when jumping back up.
+    group.scrollIntoView({ block: group.offsetHeight > available ? 'start' : 'nearest' })
+  }
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: jump once per restored form, never on answer edits
+  useEffect(() => {
+    if (!restored) return
+    const frame = requestAnimationFrame(goToFirstUnanswered)
+    return () => cancelAnimationFrame(frame)
+  }, [])
 
   return (
     <form
+      ref={formRef}
       onSubmit={(e) => {
         e.preventDefault()
-        if (unanswered && !armed) return setArmedFor(unanswered)
+        if (unanswered) {
+          confirmation.current = 'open'
+          setConfirming(true)
+          return
+        }
         onSubmit()
       }}
       className="flex flex-col gap-4"
@@ -40,7 +75,9 @@ export function TestForm({
       {state.questions.map((q, i) => (
         <motion.fieldset
           key={q.id}
-          initial={{ opacity: 0, y: 14 }}
+          data-first-unanswered={q.id === firstSkippedId ? '' : undefined}
+          tabIndex={-1}
+          initial={restored ? false : { opacity: 0, y: 14 }}
           animate={{ opacity: 1, y: 0, transition: { delay: Math.min(i, 6) * 0.04 } }}
           className="raised flex flex-col gap-4 rounded-[1.5rem] p-5"
         >
@@ -65,9 +102,9 @@ export function TestForm({
                   value={option}
                   checked={state.answers[q.id] === option}
                   onChange={() => set(q.id, option)}
-                  lang={answerLang}
+                  lang={option.trim() ? answerLang : undefined}
                 >
-                  {option}
+                  {option.trim() || t.test.blankSide}
                 </OptionRadio>
               ))}
             </div>
@@ -140,18 +177,47 @@ export function TestForm({
         </motion.fieldset>
       ))}
       <div className="my-4 flex flex-col gap-2">
+        <p role="status" className="sr-only">
+          {t.test.unanswered(unanswered)}
+        </p>
         {unanswered > 0 && (
-          <p
-            role="status"
-            className={cx('text-center text-[0.9375rem]', armed ? 'text-bad' : 'text-ink-2')}
+          <Button
+            type="button"
+            variant="soft"
+            size="sm"
+            className="self-center"
+            onClick={goToFirstUnanswered}
           >
             {t.test.unanswered(unanswered)}
-          </p>
+          </Button>
         )}
         <Button type="submit" variant="primary" size="lg" block>
-          {armed ? t.test.submitAnyway : t.test.submit}
+          {t.test.submit}
         </Button>
       </div>
+      <Sheet
+        open={confirming}
+        onClose={() => closeConfirmation()}
+        onExitComplete={() => {
+          if (confirmation.current !== 'jump-after-close') return
+          confirmation.current = 'closed'
+          // Wait for the sheet to remove inert and restore the old focus.
+          requestAnimationFrame(goToFirstUnanswered)
+        }}
+        title={t.test.unanswered(unanswered)}
+        footer={
+          <div className="flex flex-col gap-2">
+            <Button variant="primary" onClick={() => closeConfirmation('jump')} data-autofocus>
+              {t.test.answerSkipped}
+            </Button>
+            <Button variant="soft" onClick={() => closeConfirmation('submit')}>
+              {t.test.submitAnyway}
+            </Button>
+          </div>
+        }
+      >
+        <p className="text-ink-2">{t.test.skipsAffectScore}</p>
+      </Sheet>
     </form>
   )
 }
