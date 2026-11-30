@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, type Locator, type Page, test } from '@playwright/test'
 import { openApp, seedDeck } from './helpers'
 
 test('a wrong choice in Learn does not move the options', async ({ page }) => {
@@ -23,44 +23,252 @@ test('a wrong choice in Learn does not move the options', async ({ page }) => {
   expect(await tops()).toEqual(before)
 })
 
-test('«Заново» on the deck tile can be undone', async ({ page }) => {
-  await openApp(page)
-  await seedDeck(page, 'big', 30)
-  await page.goto('/#/deck/big/test')
-  await page.getByRole('button', { name: 'Начать тест' }).click()
-  await page.getByRole('button', { name: 'Завершить тест' }).waitFor()
-  await page.getByRole('radio').first().check({ force: true })
-  await page.waitForTimeout(300) // the answer is saved with the session
-  await page.goto('/#/deck/big')
-  await page.getByRole('link', { name: 'Начать тест заново' }).click()
-  await expect(page.getByRole('heading', { name: 'Настройка теста' })).toBeVisible()
-  await page.getByRole('button', { name: 'Отменить' }).click()
-  await expect(page.getByText('Без ответа: 19')).toBeVisible()
-})
-
-test('test results list every answer with a mark, wrong ones first', async ({ page }) => {
-  await openApp(page)
-  await seedDeck(page, 'big', 6)
+async function startWrittenTest(page: Page) {
   await page.goto('/#/deck/big/test')
   await page.getByLabel('Выбор из вариантов').uncheck()
   await page.getByLabel('Верно / неверно').uncheck()
   await page.getByRole('button', { name: 'Начать тест' }).click()
+}
 
-  const inputs = page.locator('fieldset input[type="text"], form input:not([type])')
-  await inputs.first().waitFor()
-  const n = await inputs.count()
-  expect(n).toBeGreaterThan(2)
-  // Answer the first one correctly, the rest wrongly.
-  const prompt = (await page.locator('form p[lang="en"]').first().textContent())?.trim() ?? ''
-  await inputs.first().fill(`перевод слова ${prompt.split(' ').at(-1)}`)
-  for (let i = 1; i < n; i++) await inputs.nth(i).fill('zzz')
+function testQuestion(page: Page, index: number, total: number) {
+  return page.getByRole('group', { name: `Вопрос ${index} из ${total}`, exact: true })
+}
+
+function readProgress(page: Page) {
+  return page.evaluate(async () => {
+    const db = await new Promise<IDBDatabase>((resolve, reject) => {
+      const request = indexedDB.open('flipwise')
+      request.onsuccess = () => resolve(request.result)
+      request.onerror = () => reject(request.error)
+    })
+    try {
+      const records = await new Promise<
+        { cardId: string; correct: number; wrong: number; lastSeenAt: number }[]
+      >((resolve, reject) => {
+        const request = db.transaction('progress').objectStore('progress').getAll()
+        request.onsuccess = () => resolve(request.result)
+        request.onerror = () => reject(request.error)
+      })
+      return Object.fromEntries(records.map((record) => [record.cardId, record]))
+    } finally {
+      db.close()
+    }
+  })
+}
+
+for (const startAgain of [false, true]) {
+  test(`«Заново» can be undone from ${startAgain ? 'a new test' : 'setup'}`, async ({ page }) => {
+    await openApp(page)
+    await seedDeck(page, 'big', 20)
+    await startWrittenTest(page)
+    const first = testQuestion(page, 1, 20)
+    const second = testQuestion(page, 2, 20)
+    const firstPrompt = await first.locator('p[lang="en"]').textContent()
+    await first.getByRole('textbox').fill('раньше')
+    await page.goto('/#/deck/big')
+    await page.getByRole('link', { name: 'Начать тест заново' }).click()
+    await expect(page.getByRole('heading', { name: 'Настройка теста' })).toBeVisible()
+    if (startAgain) {
+      await page.getByRole('button', { name: 'Начать тест' }).click()
+      await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0)
+      await page.getByRole('button', { name: 'Завершить тест' }).click()
+      await expect(page.getByRole('dialog', { name: 'Без ответа: 20' })).toBeVisible()
+    }
+    await page.getByRole('button', { name: 'Отменить' }).click()
+    await expect(first.getByRole('textbox')).toHaveValue('раньше')
+    await expect(first.locator('p[lang="en"]')).toHaveText(firstPrompt ?? '')
+    await expect(second).toBeFocused()
+    await expect(page.getByRole('dialog')).toBeHidden()
+    await expect(page.getByRole('button', { name: 'Без ответа: 19' })).toBeAttached()
+    await expect(page.getByRole('button', { name: 'Завершить тест' })).toBeAttached()
+  })
+}
+
+test('skips do not touch card progress or count as mistakes', async ({ page }) => {
+  await openApp(page)
+  await seedDeck(page, 'big', 10)
+  await startWrittenTest(page)
+  const question = (n: number) =>
+    page.locator('form fieldset').filter({
+      has: page.getByText(`word number ${n}`, { exact: true }),
+    })
+  const before = await readProgress(page)
+  expect(before.big0).toBeDefined()
+  expect(before.big1).toBeUndefined()
+  const prompts = await page.locator('form fieldset p[lang="en"]').allTextContents()
+  await question(1).getByRole('textbox').fill('   ')
+  await question(2).getByRole('textbox').fill('перевод слова 2')
+  await question(3).getByRole('textbox').fill('перевдо слова 3')
+  await question(4).getByRole('textbox').fill('zzz')
   await page.getByRole('button', { name: 'Завершить тест' }).click()
+  await page.getByRole('button', { name: 'Всё равно завершить' }).click()
+  await expect(page.getByText('2 из 10 верно')).toBeVisible()
+  await expect(page.getByText('20%', { exact: true })).toBeVisible()
+  for (const summary of ['Верно 1', 'Почти 1', 'Ошибки 1', 'Без ответа: 7']) {
+    await expect(page.getByText(summary, { exact: true })).toBeVisible()
+  }
 
   const rows = page.locator('section[aria-labelledby="answers-title"] li')
-  await expect(rows).toHaveCount(n)
-  // Wrong answers sort before the correct one, which shows no «Правильно» line.
-  await expect(rows.first()).toContainText('Правильно:')
-  await expect(rows.last()).not.toContainText('Правильно:')
+  const answeredPrompts = ['word number 2', 'word number 3', 'word number 4']
+  await expect(rows.locator('p:first-child')).toHaveText([
+    'word number 4',
+    ...prompts.filter((prompt) => !answeredPrompts.includes(prompt)),
+    'word number 3',
+    'word number 2',
+  ])
+  await expect(rows.getByText('нет ответа')).toHaveCount(7)
+  for (const n of [0, 1]) {
+    const row = rows.filter({ has: page.getByText(`word number ${n}`, { exact: true }) })
+    await expect(row.getByText('нет ответа')).toBeVisible()
+    await expect(row.getByText(`перевод слова ${n}`, { exact: true })).toBeVisible()
+  }
+  await expect(rows.getByRole('button', { name: 'Я был прав' })).toHaveCount(1)
+  await expect
+    .poll(() => readProgress(page))
+    .toMatchObject({
+      big2: { correct: 1, wrong: 0 },
+      big3: { correct: 2, wrong: before.big3?.wrong },
+      big4: { correct: 0, wrong: 1 },
+    })
+  const after = await readProgress(page)
+  expect(after.big0).toEqual(before.big0)
+  expect(after.big1).toBeUndefined()
+
+  await page.getByRole('button', { name: 'Перепройти ошибки' }).click()
+  await expect(page.locator('form fieldset p[lang="en"]')).toHaveText(['word number 4'])
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0)
+})
+
+test('an entirely skipped test requires confirmation and has no mistakes to retry', async ({
+  page,
+}) => {
+  await openApp(page)
+  await seedDeck(page, 'big', 6)
+  await page.goto('/#/deck/big/test')
+  await page.getByRole('button', { name: 'Начать тест' }).click()
+  const submit = page.getByRole('button', { name: 'Завершить тест' })
+  const confirmation = page.getByRole('dialog', { name: 'Без ответа: 6' })
+  await submit.click()
+  await expect(confirmation).toBeVisible()
+  await expect(
+    confirmation.getByText('Итоговый процент учитывает все вопросы, включая пропущенные.'),
+  ).toBeVisible()
+  await expect(confirmation.getByRole('button', { name: 'Ответить на вопросы' })).toBeFocused()
+  await page.keyboard.press('Escape')
+  await page.keyboard.press('Tab')
+  await page.keyboard.press('Enter')
+  await expect(confirmation).toBeHidden()
+  await expect(submit).toBeFocused()
+  await expect(page.getByRole('heading', { name: 'Результат' })).toBeHidden()
+  await submit.click()
+  await confirmation.getByRole('button', { name: 'Всё равно завершить' }).click()
+  await expect(page.getByRole('heading', { name: 'Результат' })).toBeFocused()
+  await expect(page.getByText('0 из 6 верно')).toBeVisible()
+  await expect(page.getByText('0%', { exact: true })).toBeVisible()
+  await expect(page.getByText('Без ответа: 6', { exact: true })).toBeVisible()
+  await expect(page.getByText('Ошибки 0')).toBeVisible()
+  await expect(page.getByText('нет ответа')).toHaveCount(6)
+  await expect(page.getByRole('button', { name: 'Перепройти ошибки' })).toBeHidden()
+
+  await page.getByRole('button', { name: 'Новый тест' }).click()
+  await page.getByRole('button', { name: 'Начать тест' }).click()
+  await expect(testQuestion(page, 1, 6)).toBeVisible()
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0)
+})
+
+test('a selected blank option survives resuming and scores as answered', async ({ page }) => {
+  await openApp(page)
+  await seedDeck(page, 'big', 2)
+  await page.goto('/#/deck/big/edit')
+  await page.getByLabel('Определение 1', { exact: true }).fill('')
+  await page.getByRole('button', { name: 'Сохранить', exact: true }).click()
+  await expect(page).toHaveURL(/#\/deck\/big$/)
+
+  await page.goto('/#/deck/big/test')
+  await page.getByLabel('Верно / неверно').uncheck()
+  await page.getByLabel('Письменный ответ').uncheck()
+  await page.getByRole('button', { name: 'Начать тест' }).click()
+  const blank = page.getByRole('radio', { name: 'пустая сторона', exact: true })
+  await page.getByText('пустая сторона', { exact: true }).click()
+  await expect(blank).toBeChecked()
+  await page.getByRole('button', { name: 'Закрыть', exact: true }).click()
+  await page.getByRole('link', { name: 'Продолжить', exact: true }).click()
+  await expect(blank).toBeChecked()
+  await expect(page.getByRole('button', { name: 'Без ответа: 1' })).toBeVisible()
+  await page
+    .locator('form fieldset')
+    .filter({ hasText: 'word number 1' })
+    .getByText('перевод слова 1', { exact: true })
+    .click()
+  await page.getByRole('button', { name: 'Завершить тест' }).click()
+  await expect(page.getByText('2 из 2 верно')).toBeVisible()
+  await expect(page.getByText('пустая сторона', { exact: true })).toBeVisible()
+})
+
+test('jumping to the last unanswered question leaves no extra space under the form', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 900 })
+  await openApp(page)
+  await seedDeck(page, 'big', 6)
+  await startWrittenTest(page)
+  for (let position = 1; position < 6; position++) {
+    await testQuestion(page, position, 6).getByRole('textbox').fill('ответ')
+  }
+  const counter = page.getByRole('button', { name: 'Без ответа: 1' })
+  const last = testQuestion(page, 6, 6)
+  const pageHeight = () => page.evaluate(() => document.documentElement.scrollHeight)
+  const originalHeight = await pageHeight()
+  await counter.click()
+  await expect(last).toBeFocused()
+  await expect(last).toBeInViewport({ ratio: 1 })
+  expect(await pageHeight()).toBe(originalHeight)
+
+  await last.getByRole('textbox').fill('ответ')
+  await expect(counter).toBeHidden()
+  const submit = page.getByRole('button', { name: 'Завершить тест' })
+  const footerGap = await submit.evaluate(
+    (el) => document.documentElement.scrollHeight - (el.getBoundingClientRect().bottom + scrollY),
+  )
+  expect(footerGap).toBeLessThanOrEqual(34)
+})
+
+test('resuming and returning from confirmation focus the first tall unanswered question below the header', async ({
+  page,
+}) => {
+  const expectQuestionBelowHeader = async (group: Locator) => {
+    await expect(group).toBeFocused()
+    await expect
+      .poll(() =>
+        group.evaluate((el) => {
+          const { top, height } = el.getBoundingClientRect()
+          const barBottom = document.querySelector('header')!.getBoundingClientRect().bottom
+          return height > window.innerHeight - barBottom && Math.abs(top - barBottom) <= 2
+        }),
+      )
+      .toBe(true)
+  }
+
+  await page.setViewportSize({ width: 375, height: 600 })
+  await openApp(page)
+  await seedDeck(page, 'big', 20, 'A long prompt to practice reading. '.repeat(24).trim())
+  await startWrittenTest(page)
+  const first = testQuestion(page, 1, 20)
+  const second = testQuestion(page, 2, 20)
+  const third = testQuestion(page, 3, 20)
+  await first.getByRole('textbox').fill('сохранённый ответ')
+  await page.goto('/#/deck/big')
+  await page.getByRole('link', { name: 'Продолжить', exact: true }).click()
+  await expect(first.getByRole('textbox')).toHaveValue('сохранённый ответ')
+  await expectQuestionBelowHeader(second)
+
+  await second.getByRole('textbox').fill('ещё ответ')
+  await page.getByRole('button', { name: 'Завершить тест' }).click()
+  const confirmation = page.getByRole('dialog', { name: 'Без ответа: 18' })
+  await confirmation.getByRole('button', { name: 'Ответить на вопросы' }).click()
+  await expect(confirmation).toBeHidden()
+  await expect(page.getByRole('button', { name: 'Завершить тест' })).toBeAttached()
+  await expectQuestionBelowHeader(third)
 })
 
 test('Learn with flashcards only: reveal, then «Знаю» advances', async ({ page }) => {

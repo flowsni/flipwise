@@ -18,6 +18,7 @@ const FOCUSABLE =
 export function Sheet({
   open,
   onClose,
+  onExitComplete,
   title,
   children,
   footer,
@@ -25,13 +26,14 @@ export function Sheet({
 }: {
   open: boolean
   onClose: () => void
+  onExitComplete?: () => void
   title: string
   children: ReactNode
   footer?: ReactNode
   wide?: boolean
 }) {
   return createPortal(
-    <AnimatePresence>
+    <AnimatePresence onExitComplete={onExitComplete}>
       {open && (
         <SheetPanel onClose={onClose} title={title} footer={footer} wide={wide}>
           {children}

@@ -1,14 +1,14 @@
+import type { ReactNode } from 'react'
 import { Button, cx, IconCheck, IconX } from '@/design'
 import { t } from '@/i18n/ru'
 import { typoSegments } from '@/lib'
-import type { TestQuestion } from './testGenerator'
-
-export type Status = 'right' | 'almost' | 'wrong'
+import type { TestQuestion, TestStatus } from './testGenerator'
 
 const MARK = {
   right: <IconCheck size={20} className="text-good" />,
   almost: <span className="text-lg leading-5 font-bold text-sun-ink">≈</span>,
   wrong: <IconX size={20} className="text-bad" />,
+  skipped: <span className="text-ink-3">—</span>,
 }
 
 export function ResultRow({
@@ -21,31 +21,53 @@ export function ResultRow({
 }: {
   q: TestQuestion
   given: string
-  status: Status
+  status: TestStatus
   /** The spelling the typed answer was matched to (almost verdicts). */
   matched?: string
   answerLang: string
   onOverride: () => void
 }) {
-  const shownGiven =
-    q.type === 'truefalse'
-      ? given === 'true'
-        ? t.test.true
-        : given === 'false'
-          ? t.test.false
-          : ''
-      : given
-  const correctText =
-    q.type === 'truefalse' ? (
-      <>
-        {q.isTrue ? t.test.true : t.test.false} (<span lang={answerLang}>{q.answer}</span>)
-      </>
-    ) : (
-      <span lang={answerLang}>{q.answer}</span>
+  const blankSide = <span className="italic">{t.test.blankSide}</span>
+  let answerContent: ReactNode
+  if (status === 'skipped') {
+    answerContent = <span className="text-ink-3 italic">{t.test.noAnswer}</span>
+  } else if (status === 'almost' && matched) {
+    answerContent = (
+      <span lang={answerLang}>
+        {typoSegments(given, matched).map((seg, i) =>
+          seg.typo ? (
+            // biome-ignore lint/suspicious/noArrayIndexKey: static segments
+            <mark key={i} className="bg-bad-soft text-bad underline decoration-wavy">
+              {seg.text}
+            </mark>
+          ) : (
+            // biome-ignore lint/suspicious/noArrayIndexKey: static segments
+            <span key={i}>{seg.text}</span>
+          ),
+        )}
+      </span>
     )
+  } else if (q.type === 'truefalse') {
+    answerContent = null
+    if (given === 'true') answerContent = t.test.true
+    if (given === 'false') answerContent = t.test.false
+  } else {
+    answerContent = given.trim() ? <span lang={answerLang}>{given}</span> : blankSide
+  }
+
+  const answer = q.answer.trim() ? <span lang={answerLang}>{q.answer}</span> : blankSide
+  let correctText = answer
+  if (q.type === 'truefalse') {
+    const verdict = q.isTrue ? t.test.true : t.test.false
+    correctText = (
+      <>
+        {verdict} ({answer})
+      </>
+    )
+  }
   return (
     <li className="flex gap-3 rounded-2xl border border-line bg-surface p-4">
-      <span className="mt-0.5 flex size-5 shrink-0 items-center justify-center">
+      <span aria-hidden="true" className="mt-0.5 flex size-5 shrink-0 items-center justify-center">
         {MARK[status]}
       </span>
       <div className="flex min-w-0 flex-1 flex-col gap-1.5">
@@ -61,25 +83,7 @@ export function ResultRow({
             status === 'wrong' && 'text-bad',
           )}
         >
-          {status === 'almost' && matched ? (
-            <span lang={answerLang}>
-              {typoSegments(given, matched).map((seg, i) =>
-                seg.typo ? (
-                  // biome-ignore lint/suspicious/noArrayIndexKey: static segments
-                  <mark key={i} className="bg-bad-soft text-bad underline decoration-wavy">
-                    {seg.text}
-                  </mark>
-                ) : (
-                  // biome-ignore lint/suspicious/noArrayIndexKey: static segments
-                  <span key={i}>{seg.text}</span>
-                ),
-              )}
-            </span>
-          ) : q.type !== 'truefalse' && given ? (
-            <span lang={answerLang}>{given}</span>
-          ) : (
-            shownGiven || <span className="text-ink-3 italic">{t.test.noAnswer}</span>
-          )}
+          {answerContent}
         </p>
         {status !== 'right' && (
           <p className="text-[0.9375rem]">
@@ -87,7 +91,7 @@ export function ResultRow({
             <span className="font-semibold">{correctText}</span>
           </p>
         )}
-        {status === 'wrong' && q.type === 'written' && given.trim() && (
+        {status === 'wrong' && q.type === 'written' && (
           <Button size="sm" variant="soft" className="mt-1 self-start" onClick={onOverride}>
             {t.test.iWasRight}
           </Button>

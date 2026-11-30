@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import type { ReactNode, Ref } from 'react'
 import { t } from '@/i18n/ru'
 import { IconButton } from './Button'
 import { IconX } from './icons'
@@ -9,14 +9,16 @@ export function StudyBar({
   progress,
   label,
   menu,
+  headerRef,
 }: {
   onClose: () => void
   progress?: number
   label?: string
   menu?: ReactNode
+  headerRef?: Ref<HTMLElement>
 }) {
   return (
-    <header className="sticky top-0 z-30 bg-bg/85 px-safe pt-safe backdrop-blur-xl">
+    <header ref={headerRef} className="sticky top-0 z-30 bg-bg/85 px-safe pt-safe backdrop-blur-xl">
       <div className="mx-auto flex h-14 max-w-3xl items-center gap-3 px-3 sm:px-5">
         <IconButton label={t.study.close} onClick={onClose}>
           <IconX />

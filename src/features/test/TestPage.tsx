@@ -1,3 +1,4 @@
+import { useRef, useState } from 'react'
 import { NotFound } from '@/app/RouteError'
 import { useBack } from '@/app/useBack'
 import { type Card, type Deck, overrideWrong, type Progress, recordAnswer } from '@/db'
@@ -33,6 +34,9 @@ function TestRunner({
   progress: Map<string, Progress>
 }) {
   const back = useBack(`/deck/${deck.id}`)
+  const headerRef = useRef<HTMLElement>(null)
+  const [form, setForm] = useState({ key: 0, restored: true })
+  const resetForm = (restored: boolean) => setForm((prev) => ({ key: prev.key + 1, restored }))
   const {
     state,
     setState,
@@ -43,10 +47,14 @@ function TestRunner({
     accept: acceptTestSession,
     unfinished: isTaking,
   })
-  useRestartUndo(discarded, update)
+  useRestartUndo(discarded, (saved) => {
+    resetForm(true)
+    update(saved)
+  })
 
   const start = (config: TestConfig, onlyCardIds?: string[]) => {
     const questions = generateTest(cards, config, Math.random, onlyCardIds)
+    resetForm(false)
     update({ version: 1, phase: 'taking', config, questions, answers: {}, overrides: {} })
     window.scrollTo({ top: 0 })
   }
@@ -60,6 +68,7 @@ function TestRunner({
   return (
     <StudyShell
       onClose={back}
+      headerRef={headerRef}
       progress={
         state ? (state.phase === 'results' ? 1 : answeredCount / state.questions.length) : undefined
       }
@@ -72,8 +81,11 @@ function TestRunner({
       {!state && <TestSetup cards={cards} progress={progress} onStart={start} />}
       {state?.phase === 'taking' && (
         <TestForm
+          key={form.key}
           deck={deck}
           state={state}
+          restored={form.restored}
+          headerRef={headerRef}
           onChange={(answers) => update({ ...state, answers })}
           onSubmit={() => {
             const result = gradeTest(
@@ -81,9 +93,8 @@ function TestRunner({
               state.answers,
               langOf(deck, state.config.answerWith),
             )
-            for (const item of result.items) {
-              const q = state.questions.find((x) => x.id === item.questionId)
-              if (q) recordAnswer(q.cardId, deck.id, item.correct)
+            for (const { question, status } of result.items) {
+              if (status !== 'skipped') recordAnswer(question.cardId, deck.id, status !== 'wrong')
             }
             update({ ...state, phase: 'results' })
             window.scrollTo({ top: 0 })
