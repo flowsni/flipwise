@@ -1,4 +1,4 @@
-import { expect, type Page, test } from '@playwright/test'
+import { expect, type Locator, type Page, test } from '@playwright/test'
 import { openApp, seedDeck } from './helpers'
 
 test('a wrong choice in Learn does not move the options', async ({ page }) => {
@@ -34,31 +34,26 @@ function testQuestion(page: Page, index: number, total: number) {
   return page.getByRole('group', { name: `Вопрос ${index} из ${total}`, exact: true })
 }
 
-function readProgress(page: Page, ids: string[]) {
-  return page.evaluate(async (cardIds) => {
+function readProgress(page: Page) {
+  return page.evaluate(async () => {
     const db = await new Promise<IDBDatabase>((resolve, reject) => {
       const request = indexedDB.open('flipwise')
       request.onsuccess = () => resolve(request.result)
       request.onerror = () => reject(request.error)
     })
     try {
-      const store = db.transaction('progress').objectStore('progress')
-      return await Promise.all(
-        cardIds.map(
-          (id) =>
-            new Promise<{ correct: number; wrong: number; lastSeenAt: number } | null>(
-              (resolve, reject) => {
-                const request = store.get(id)
-                request.onsuccess = () => resolve(request.result ?? null)
-                request.onerror = () => reject(request.error)
-              },
-            ),
-        ),
-      )
+      const records = await new Promise<
+        { cardId: string; correct: number; wrong: number; lastSeenAt: number }[]
+      >((resolve, reject) => {
+        const request = db.transaction('progress').objectStore('progress').getAll()
+        request.onsuccess = () => resolve(request.result)
+        request.onerror = () => reject(request.error)
+      })
+      return Object.fromEntries(records.map((record) => [record.cardId, record]))
     } finally {
       db.close()
     }
-  }, ids)
+  })
 }
 
 for (const startAgain of [false, true]) {
@@ -97,9 +92,9 @@ test('skips do not touch card progress or count as mistakes', async ({ page }) =
     page.locator('form fieldset').filter({
       has: page.getByText(`word number ${n}`, { exact: true }),
     })
-  const before = await readProgress(page, ['big0', 'big1', 'big2', 'big3', 'big4'])
-  expect(before[0]).not.toBeNull()
-  expect(before[1]).toBeNull()
+  const before = await readProgress(page)
+  expect(before.big0).toBeDefined()
+  expect(before.big1).toBeUndefined()
   const prompts = await page.locator('form fieldset p[lang="en"]').allTextContents()
   await question(1).getByRole('textbox').fill('   ')
   await question(2).getByRole('textbox').fill('перевод слова 2')
@@ -114,9 +109,10 @@ test('skips do not touch card progress or count as mistakes', async ({ page }) =
   }
 
   const rows = page.locator('section[aria-labelledby="answers-title"] li')
+  const answeredPrompts = ['word number 2', 'word number 3', 'word number 4']
   await expect(rows.locator('p:first-child')).toHaveText([
     'word number 4',
-    ...prompts.filter((prompt) => ![2, 3, 4].some((n) => prompt === `word number ${n}`)),
+    ...prompts.filter((prompt) => !answeredPrompts.includes(prompt)),
     'word number 3',
     'word number 2',
   ])
@@ -128,13 +124,15 @@ test('skips do not touch card progress or count as mistakes', async ({ page }) =
   }
   await expect(rows.getByRole('button', { name: 'Я был прав' })).toHaveCount(1)
   await expect
-    .poll(() => readProgress(page, ['big2', 'big3', 'big4']))
-    .toMatchObject([
-      { correct: 1, wrong: 0 },
-      { correct: 2, wrong: before[3]?.wrong },
-      { correct: 0, wrong: 1 },
-    ])
-  expect(await readProgress(page, ['big0', 'big1'])).toEqual(before.slice(0, 2))
+    .poll(() => readProgress(page))
+    .toMatchObject({
+      big2: { correct: 1, wrong: 0 },
+      big3: { correct: 2, wrong: before.big3?.wrong },
+      big4: { correct: 0, wrong: 1 },
+    })
+  const after = await readProgress(page)
+  expect(after.big0).toEqual(before.big0)
+  expect(after.big1).toBeUndefined()
 
   await page.getByRole('button', { name: 'Перепройти ошибки' }).click()
   await expect(page.locator('form fieldset p[lang="en"]')).toHaveText(['word number 4'])
@@ -235,9 +233,22 @@ test('jumping to the last unanswered question leaves no extra space under the fo
   expect(footerGap).toBeLessThanOrEqual(34)
 })
 
-test('continue and the skipped counter focus the first tall unanswered question below the header', async ({
+test('resuming and returning from confirmation focus the first tall unanswered question below the header', async ({
   page,
 }) => {
+  const expectQuestionBelowHeader = async (group: Locator) => {
+    await expect(group).toBeFocused()
+    await expect
+      .poll(() =>
+        group.evaluate((el) => {
+          const { top, height } = el.getBoundingClientRect()
+          const barBottom = document.querySelector('header')!.getBoundingClientRect().bottom
+          return height > window.innerHeight - barBottom && Math.abs(top - barBottom) <= 2
+        }),
+      )
+      .toBe(true)
+  }
+
   await page.setViewportSize({ width: 375, height: 600 })
   await openApp(page)
   await seedDeck(page, 'big', 20, 'A long prompt to practice reading. '.repeat(24).trim())
@@ -249,26 +260,15 @@ test('continue and the skipped counter focus the first tall unanswered question 
   await page.goto('/#/deck/big')
   await page.getByRole('link', { name: 'Продолжить', exact: true }).click()
   await expect(first.getByRole('textbox')).toHaveValue('сохранённый ответ')
+  await expectQuestionBelowHeader(second)
 
-  for (const group of [second, third]) {
-    await expect(group).toBeFocused()
-    await expect
-      .poll(() =>
-        group.evaluate((el) => {
-          const { top, height } = el.getBoundingClientRect()
-          const barBottom = document.querySelector('header')!.getBoundingClientRect().bottom
-          return height > window.innerHeight - barBottom && Math.abs(top - barBottom) <= 2
-        }),
-      )
-      .toBe(true)
-    if (group === third) break
-    await second.getByRole('textbox').fill('ещё ответ')
-    await page.getByRole('button', { name: 'Завершить тест' }).click()
-    const confirmation = page.getByRole('dialog', { name: 'Без ответа: 18' })
-    await confirmation.getByRole('button', { name: 'Ответить на вопросы' }).click()
-    await expect(confirmation).toBeHidden()
-    await expect(page.getByRole('button', { name: 'Завершить тест' })).toBeAttached()
-  }
+  await second.getByRole('textbox').fill('ещё ответ')
+  await page.getByRole('button', { name: 'Завершить тест' }).click()
+  const confirmation = page.getByRole('dialog', { name: 'Без ответа: 18' })
+  await confirmation.getByRole('button', { name: 'Ответить на вопросы' }).click()
+  await expect(confirmation).toBeHidden()
+  await expect(page.getByRole('button', { name: 'Завершить тест' })).toBeAttached()
+  await expectQuestionBelowHeader(third)
 })
 
 test('Learn with flashcards only: reveal, then «Знаю» advances', async ({ page }) => {

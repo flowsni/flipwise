@@ -35,7 +35,7 @@ function TestRunner({
 }) {
   const back = useBack(`/deck/${deck.id}`)
   const headerRef = useRef<HTMLElement>(null)
-  const [form, setForm] = useState({ key: 0, restored: false })
+  const [form, setForm] = useState({ key: 0, restored: true })
   const resetForm = (restored: boolean) => setForm((prev) => ({ key: prev.key + 1, restored }))
   const {
     state,
@@ -46,10 +46,6 @@ function TestRunner({
   } = useStudySession<TestState>(deck.id, 'test', {
     accept: acceptTestSession,
     unfinished: isTaking,
-    revive: (saved) => {
-      resetForm(true)
-      return saved
-    },
   })
   useRestartUndo(discarded, (saved) => {
     resetForm(true)

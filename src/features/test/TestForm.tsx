@@ -30,20 +30,18 @@ export function TestForm({
   const skipped = state.questions.filter((q) => !isAnswered(q, state.answers))
   const unanswered = skipped.length
   const [confirming, setConfirming] = useState(false)
-  const confirmationOpen = useRef(false)
-  const jumpAfterClose = useRef(false)
+  const confirmation = useRef<'closed' | 'open' | 'jump-after-close'>('closed')
   const closeConfirmation = (action?: 'jump' | 'submit') => {
     // The exiting sheet can still receive input until its animation finishes.
-    if (!confirmationOpen.current) return
-    confirmationOpen.current = false
+    if (confirmation.current !== 'open') return
+    confirmation.current = action === 'jump' ? 'jump-after-close' : 'closed'
     setConfirming(false)
-    if (action === 'jump') jumpAfterClose.current = true
     if (action === 'submit') onSubmit()
   }
-  const groups = useRef(new Map<string, HTMLFieldSetElement>())
+  const formRef = useRef<HTMLFormElement>(null)
+  const firstSkippedId = skipped[0]?.id
   const goToFirstUnanswered = () => {
-    const first = skipped[0]
-    const group = first && groups.current.get(first.id)
+    const group = formRef.current?.querySelector<HTMLFieldSetElement>('[data-first-unanswered]')
     if (!group) return
     group.focus({ preventScroll: true })
     const headerBottom = headerRef.current?.getBoundingClientRect().bottom ?? 0
@@ -62,10 +60,11 @@ export function TestForm({
 
   return (
     <form
+      ref={formRef}
       onSubmit={(e) => {
         e.preventDefault()
         if (unanswered) {
-          confirmationOpen.current = true
+          confirmation.current = 'open'
           setConfirming(true)
           return
         }
@@ -76,13 +75,7 @@ export function TestForm({
       {state.questions.map((q, i) => (
         <motion.fieldset
           key={q.id}
-          ref={(group) => {
-            if (!group) return
-            groups.current.set(q.id, group)
-            return () => {
-              groups.current.delete(q.id)
-            }
-          }}
+          data-first-unanswered={q.id === firstSkippedId ? '' : undefined}
           tabIndex={-1}
           initial={restored ? false : { opacity: 0, y: 14 }}
           animate={{ opacity: 1, y: 0, transition: { delay: Math.min(i, 6) * 0.04 } }}
@@ -206,8 +199,8 @@ export function TestForm({
         open={confirming}
         onClose={() => closeConfirmation()}
         onExitComplete={() => {
-          if (!jumpAfterClose.current) return
-          jumpAfterClose.current = false
+          if (confirmation.current !== 'jump-after-close') return
+          confirmation.current = 'closed'
           // Wait for the sheet to remove inert and restore the old focus.
           requestAnimationFrame(goToFirstUnanswered)
         }}
