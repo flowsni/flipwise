@@ -1,7 +1,7 @@
 import { motion } from 'motion/react'
-import { useState } from 'react'
+import { type RefObject, useEffect, useRef, useState } from 'react'
 import type { Deck } from '@/db'
-import { Button, cx, Input } from '@/design'
+import { Button, cx, Input, Sheet } from '@/design'
 import { langOf, promptLangOf } from '@/features/study/cards'
 import { SpeakButton } from '@/features/tts/SpeakButton'
 import { t } from '@/i18n/ru'
@@ -11,11 +11,15 @@ import type { TestState } from './testState'
 export function TestForm({
   deck,
   state,
+  restored,
+  headerRef,
   onChange,
   onSubmit,
 }: {
   deck: Deck
   state: TestState
+  restored: boolean
+  headerRef: RefObject<HTMLElement | null>
   onChange: (answers: Record<string, string>) => void
   onSubmit: () => void
 }) {
@@ -23,16 +27,69 @@ export function TestForm({
   const promptLang = promptLangOf(deck, state.config.answerWith)
   const set = (id: string, value: string) => onChange({ ...state.answers, [id]: value })
   const lastWrittenId = state.questions.findLast((q) => q.type === 'written')?.id
-  const unanswered = state.questions.filter((q) => !isAnswered(q, state.answers)).length
-  // The first press only warns; it is armed for this exact number of unanswered questions.
-  const [armedFor, setArmedFor] = useState<number | null>(null)
-  const armed = unanswered > 0 && armedFor === unanswered
+  const skipped = state.questions.filter((q) => !isAnswered(q, state.answers))
+  const unanswered = skipped.length
+  const [confirming, setConfirming] = useState(false)
+  const confirmationOpen = useRef(false)
+  const jumpAfterClose = useRef(false)
+  const closeConfirmation = (action?: 'jump' | 'submit') => {
+    // The exiting sheet can still receive input until its animation finishes.
+    if (!confirmationOpen.current) return
+    confirmationOpen.current = false
+    setConfirming(false)
+    if (action === 'jump') jumpAfterClose.current = true
+    if (action === 'submit') onSubmit()
+  }
+  const groups = useRef(new Map<string, HTMLFieldSetElement>())
+  const goToFirstUnanswered = () => {
+    const first = skipped[0]
+    const group = first && groups.current.get(first.id)
+    const form = group?.form
+    if (!group || !form) return
+    group.focus({ preventScroll: true })
+    const { top, height } = group.getBoundingClientRect()
+    const viewport = window.visualViewport
+    const viewportTop = viewport?.offsetTop ?? 0
+    const headerBottom = Math.max(
+      viewportTop,
+      headerRef.current?.getBoundingClientRect().bottom ?? 0,
+    )
+    const available = viewportTop + (viewport?.height ?? window.innerHeight) - headerBottom
+    const target = Math.max(
+      0,
+      window.scrollY + top - headerBottom - Math.max(0, (available - height) / 2),
+    )
+    const page = document.documentElement
+    const previousPadding = Number.parseFloat(form.style.paddingBottom) || 0
+    // On a short page, the shell fills the viewport even when the form ends earlier.
+    const contentBottom =
+      page.scrollHeight > page.clientHeight
+        ? page.scrollHeight
+        : form.getBoundingClientRect().bottom + window.scrollY
+    const padding =
+      target > 0
+        ? Math.max(0, Math.ceil(target + page.clientHeight - contentBottom + previousPadding))
+        : 0
+    form.style.paddingBottom = padding ? `${padding}px` : ''
+    window.scrollTo({ top: target })
+  }
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: jump once per restored form, never on answer edits
+  useEffect(() => {
+    if (!restored) return
+    const frame = requestAnimationFrame(goToFirstUnanswered)
+    return () => cancelAnimationFrame(frame)
+  }, [])
 
   return (
     <form
       onSubmit={(e) => {
         e.preventDefault()
-        if (unanswered && !armed) return setArmedFor(unanswered)
+        if (unanswered) {
+          confirmationOpen.current = true
+          setConfirming(true)
+          return
+        }
         onSubmit()
       }}
       className="flex flex-col gap-4"
@@ -40,7 +97,15 @@ export function TestForm({
       {state.questions.map((q, i) => (
         <motion.fieldset
           key={q.id}
-          initial={{ opacity: 0, y: 14 }}
+          ref={(group) => {
+            if (!group) return
+            groups.current.set(q.id, group)
+            return () => {
+              groups.current.delete(q.id)
+            }
+          }}
+          tabIndex={-1}
+          initial={restored ? false : { opacity: 0, y: 14 }}
           animate={{ opacity: 1, y: 0, transition: { delay: Math.min(i, 6) * 0.04 } }}
           className="raised flex flex-col gap-4 rounded-[1.5rem] p-5"
         >
@@ -65,9 +130,9 @@ export function TestForm({
                   value={option}
                   checked={state.answers[q.id] === option}
                   onChange={() => set(q.id, option)}
-                  lang={answerLang}
+                  lang={option.trim() ? answerLang : undefined}
                 >
-                  {option}
+                  {option.trim() || t.test.blankSide}
                 </OptionRadio>
               ))}
             </div>
@@ -140,18 +205,47 @@ export function TestForm({
         </motion.fieldset>
       ))}
       <div className="my-4 flex flex-col gap-2">
+        <p role="status" className="sr-only">
+          {t.test.unanswered(unanswered)}
+        </p>
         {unanswered > 0 && (
-          <p
-            role="status"
-            className={cx('text-center text-[0.9375rem]', armed ? 'text-bad' : 'text-ink-2')}
+          <Button
+            type="button"
+            variant="soft"
+            size="sm"
+            className="self-center"
+            onClick={goToFirstUnanswered}
           >
             {t.test.unanswered(unanswered)}
-          </p>
+          </Button>
         )}
         <Button type="submit" variant="primary" size="lg" block>
-          {armed ? t.test.submitAnyway : t.test.submit}
+          {t.test.submit}
         </Button>
       </div>
+      <Sheet
+        open={confirming}
+        onClose={() => closeConfirmation()}
+        onExitComplete={() => {
+          if (!jumpAfterClose.current) return
+          jumpAfterClose.current = false
+          // Wait for the sheet to remove inert and restore the old focus.
+          requestAnimationFrame(goToFirstUnanswered)
+        }}
+        title={t.test.unanswered(unanswered)}
+        footer={
+          <div className="flex flex-col gap-2">
+            <Button variant="primary" onClick={() => closeConfirmation('jump')} data-autofocus>
+              {t.test.answerSkipped}
+            </Button>
+            <Button variant="soft" onClick={() => closeConfirmation('submit')}>
+              {t.test.submitAnyway}
+            </Button>
+          </div>
+        }
+      >
+        <p className="text-ink-2">{t.test.skipsAffectScore}</p>
+      </Sheet>
     </form>
   )
 }
