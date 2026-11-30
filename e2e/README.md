@@ -1,7 +1,8 @@
 # Browser checks
 
 Run against the **production build** (`vite preview`): the service worker and chunk splitting
-don't exist in dev. Playwright builds and serves it itself.
+don't exist in dev. Playwright builds and serves it itself, and stops with an error if port 4173
+is already taken (stop that `vite preview` first).
 
 | Command                    | What                                                                                            |
 | -------------------------- | ----------------------------------------------------------------------------------------------- |
