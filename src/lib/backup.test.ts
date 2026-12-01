@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { FlipwiseDB } from '@/db/db'
-import { exportAll, exportDeck, importBackup, parseBackup } from './backup'
+import { exportAll, exportDeck, parseBackup } from './backup'
+import { importBackup } from './backupImport'
 
 let db: FlipwiseDB
 let n = 0
@@ -64,7 +65,7 @@ describe('backup', () => {
     await db.progress.update('c1', { starred: true })
     const parsed = parseBackup(JSON.stringify(await exportAll(db)))
     expect(parsed.progress[0]!.starred).toBe(true)
-    await importBackup(db, parsed, 'replace')
+    await importBackup(db, parsed, { mode: 'replace', expectedDeckCount: 1 })
     expect((await db.progress.get('c1'))?.starred).toBe(true)
     const shared = parseBackup(JSON.stringify(await exportDeck(db, 'd1')))
     expect(shared.progress).toEqual([])
@@ -100,14 +101,14 @@ describe('backup', () => {
       createdAt: 1,
       updatedAt: 1,
     })
-    await importBackup(db, backup, 'replace')
+    await importBackup(db, backup, { mode: 'replace', expectedDeckCount: 2 })
     expect(await db.decks.count()).toBe(1)
     expect(await db.progress.count()).toBe(1)
   })
 
   it('merge assigns new ids on conflict', async () => {
     const backup = await exportAll(db)
-    await importBackup(db, backup, 'merge')
+    await importBackup(db, backup, { mode: 'copies', confirmedConflicts: ['d1'] })
     expect(await db.decks.count()).toBe(2)
     expect(await db.cards.count()).toBe(4)
     const decks = await db.decks.toArray()
@@ -120,7 +121,7 @@ describe('backup', () => {
     const shared = parseBackup(JSON.stringify(await exportDeck(db, 'd1')))
     expect(shared.kind).toBe('deck')
     expect(shared.progress).toEqual([])
-    await importBackup(db, shared, 'merge')
+    await importBackup(db, shared, { mode: 'copies', confirmedConflicts: [] })
     expect(await db.decks.count()).toBe(2)
     expect(await db.progress.count()).toBe(1)
   })
