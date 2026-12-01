@@ -131,6 +131,7 @@ export const ru = {
     found: (n: number) => `Найдено: ${ru.plural.cards(n)}`,
     skipped: (n: number) => `пропущено строк: ${n}`,
     submit: (n: number) => `Импортировать ${n} ${plural(n, ['карточку', 'карточки', 'карточек'])}`,
+    submitEmpty: 'Импортировать',
     added: (n: number) => `Добавлено: ${ru.plural.cards(n)}`,
     nothing: 'Карточки не найдены — проверьте разделители',
     duplicates: (n: number) => `${ru.plural.cards(n)} уже есть в наборе`,

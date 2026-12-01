@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, render, screen } from '@testing-library/react'
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
 import { t } from '@/i18n/ru'
 import { ImportSheet } from './ImportSheet'
@@ -33,8 +33,22 @@ describe('ImportSheet room', () => {
 
   it('refuses to import into a full deck', () => {
     open(0)
-    const button = screen.getByRole('button', { name: t.import.full }) as HTMLButtonElement
+    const button = screen.getByRole('button', { name: t.import.submitEmpty }) as HTMLButtonElement
     expect(button.disabled).toBe(true)
-    fireEvent.click(button)
+    expect(screen.getByText(t.import.full)).toBeTruthy()
+  })
+
+  it('does not blame the separators when every card is a skipped duplicate', () => {
+    render(
+      <ImportSheet
+        open
+        onClose={() => {}}
+        onImport={() => {}}
+        initialText={TEXT}
+        existingTerms={['a', 'b', 'c']}
+      />,
+    )
+    expect(screen.getByRole('button', { name: t.import.submitEmpty })).toBeTruthy()
+    expect(screen.queryByText(t.import.nothing)).toBeNull()
   })
 })
