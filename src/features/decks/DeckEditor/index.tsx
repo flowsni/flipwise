@@ -61,12 +61,13 @@ function EditorForm({ deck }: { deck?: Deck }) {
     return () => window.removeEventListener('beforeunload', h)
   }, [dirty])
 
-  const { add } = rows
+  const { add, full } = rows
   const addRow = useCallback(() => {
+    if (full) return
     // A new row would be hidden by an active filter.
     setQuery('')
     add()
-  }, [add])
+  }, [add, full])
   const onPasteImport = useCallback(
     (text: string, rowKey?: string) => setImportState({ open: true, text, rowKey }),
     [],

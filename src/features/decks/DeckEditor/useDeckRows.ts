@@ -55,7 +55,10 @@ function reducer(s: State, a: Action): State {
     }
     case 'reordered': {
       const byKey = new Map(s.rows.map((r) => [r.key, r]))
-      return { ...s, rows: a.keys.flatMap((k) => byKey.get(k) ?? []), dirty: true }
+      const moved = new Set(a.keys)
+      // A row added after the drag started is not in `keys`: keep it rather than lose it.
+      const rest = s.rows.filter((r) => !moved.has(r.key))
+      return { ...s, rows: [...a.keys.flatMap((k) => byKey.get(k) ?? []), ...rest], dirty: true }
     }
   }
 }

@@ -24,7 +24,6 @@ export function DeckHeader({
     <header className="mb-6 flex items-start gap-4">
       <div className="min-w-0 flex-1">
         <h1
-          lang={deck.termLang}
           className={`leading-tight font-[750] tracking-[-0.03em] wrap-anywhere hyphens-auto ${titleSize(deck.title)}`}
         >
           {deck.title}

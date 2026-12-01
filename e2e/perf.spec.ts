@@ -99,4 +99,15 @@ test('typing in a 250-card editor re-measures only the edited row @perf', async 
   console.log(`editor: ${rects} getBoundingClientRect for 10 keystrokes`)
   expect(rects).toBeLessThanOrEqual(40)
   expect(Math.max(0, ...(await longTasks()))).toBeLessThan(50)
+
+  // Moving to another row (Enter / Tab while entering cards) must not re-measure the list either.
+  await page.evaluate(() => {
+    ;(window as unknown as { __rects: number }).__rects = 0
+  })
+  await page.keyboard.press('Tab')
+  await page.keyboard.press('Tab')
+  await page.waitForTimeout(500)
+  const onFocus = await page.evaluate(() => (window as unknown as { __rects: number }).__rects)
+  console.log(`editor: ${onFocus} getBoundingClientRect moving to the next row`)
+  expect(onFocus).toBeLessThanOrEqual(4)
 })
