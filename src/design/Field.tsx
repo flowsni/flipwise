@@ -2,7 +2,7 @@ import { forwardRef, type InputHTMLAttributes, type ReactNode, useId } from 'rea
 import { cx } from './cx'
 
 export const inputClass =
-  'w-full min-h-12 rounded-xl border border-line bg-surface px-4 py-3 text-[1.0625rem] text-ink placeholder:text-ink-3 transition-[border-color,box-shadow] focus:border-plum focus:outline-none focus:ring-4 focus:ring-plum/15 dark:focus:border-sun dark:focus:ring-sun/15'
+  'w-full min-h-12 rounded-xl border border-line bg-surface px-4 py-3 text-[1.0625rem] text-ink placeholder:text-ink-3 transition-[border-color,box-shadow] focus:border-plum focus:outline-none focus:ring-4 focus:ring-plum/15 dark:focus:border-sun dark:focus:ring-sun/15 aria-invalid:border-bad aria-invalid:focus:border-bad aria-invalid:focus:ring-bad/15'
 
 export function Field({
   label,

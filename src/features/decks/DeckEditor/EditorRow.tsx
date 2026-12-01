@@ -33,16 +33,23 @@ export const EditorRow = memo(function EditorRow({
       whileDrag={{ scale: 1.02, boxShadow: 'var(--fw-shadow-float)' }}
       className="relative flex scroll-mb-28 items-stretch gap-1 rounded-2xl border border-line bg-surface p-2"
     >
-      {draggable && (
-        <button
-          type="button"
-          aria-label={`${t.editor.dragRow} ${index + 1}`}
-          className="flex w-11 shrink-0 cursor-grab touch-none items-center justify-center rounded-lg text-ink-3 hover:bg-surface-2 active:cursor-grabbing"
-          onPointerDown={(e) => controls.start(e)}
-        >
-          <IconGrip size={18} />
-        </button>
-      )}
+      {/* The number is the row's place in the whole set, also while filtering: the duplicate
+          hint «№ 13» points to it. */}
+      <div className="flex w-11 shrink-0 flex-col items-center">
+        <span aria-hidden className="pt-1 text-[0.75rem] text-ink-3 tabular-nums">
+          {index + 1}
+        </span>
+        {draggable && (
+          <button
+            type="button"
+            aria-label={`${t.editor.dragRow} ${index + 1}`}
+            className="flex w-full flex-1 cursor-grab touch-none items-center justify-center rounded-lg text-ink-3 hover:bg-surface-2 active:cursor-grabbing"
+            onPointerDown={(e) => controls.start(e)}
+          >
+            <IconGrip size={18} />
+          </button>
+        )}
+      </div>
       <RowFields rowKey={rowKey} />
       <motion.div className="flex items-center">
         <IconButton

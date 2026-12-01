@@ -1,8 +1,8 @@
 import type { RefObject } from 'react'
 import { LEVELS, type Level } from '@/db'
-import { Field, Input, Select, useFieldId } from '@/design'
+import { cx, Field, Input, inputClass, Select, useFieldId } from '@/design'
 import { t } from '@/i18n/ru'
-import { LANGUAGES } from '@/lib'
+import { LANGUAGES, MAX_TITLE } from '@/lib'
 import type { DeckMeta } from './useDeckMeta'
 
 type Fields = Pick<DeckMeta, 'title' | 'description' | 'termLang' | 'defLang' | 'level'>
@@ -61,18 +61,20 @@ export function DeckMetaFields({
           autoFocus={autoFocusTitle}
           aria-invalid={meta.titleError}
           placeholder={t.editor.titlePlaceholder}
+          maxLength={MAX_TITLE}
           enterKeyHint="next"
           onChange={(e) => onChange({ title: e.target.value })}
-          className="text-lg font-semibold"
+          className="text-lg font-semibold placeholder:font-normal"
         />
       </Field>
       <Field id={ids.description} label={t.editor.description}>
-        <Input
+        <textarea
           id={ids.description}
+          rows={2}
           value={meta.description}
           placeholder={t.editor.descriptionPlaceholder}
-          enterKeyHint="next"
           onChange={(e) => onChange({ description: e.target.value })}
+          className={cx(inputClass, 'resize-none')}
         />
       </Field>
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
