@@ -84,6 +84,8 @@ export function ImportSheet({
   const toImport = wanted.slice(0, room)
   const count = toImport.length
   const full = room <= 0
+  // A line of its own: these don't fit in the button. An empty field is not an error yet.
+  const problem = full ? t.import.full : text.trim() && !result.cards.length && t.import.nothing
 
   return (
     <Sheet
@@ -92,18 +94,21 @@ export function ImportSheet({
       title={t.import.title}
       wide
       footer={
-        <Button
-          variant="primary"
-          size="lg"
-          block
-          disabled={!count}
-          onClick={() => {
-            onImport(toImport)
-            onClose()
-          }}
-        >
-          {count ? t.import.submit(count) : full ? t.import.full : t.import.nothing}
-        </Button>
+        <>
+          {problem && <p className="mb-2 text-center text-[0.9375rem] text-bad">{problem}</p>}
+          <Button
+            variant="primary"
+            size="lg"
+            block
+            disabled={!count}
+            onClick={() => {
+              onImport(toImport)
+              onClose()
+            }}
+          >
+            {count ? t.import.submit(count) : t.import.submitEmpty}
+          </Button>
+        </>
       }
     >
       <div className="flex flex-col gap-4">

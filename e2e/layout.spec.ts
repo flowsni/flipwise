@@ -25,6 +25,32 @@ test('a long word does not widen the deck page', async ({ page }) => {
   expect(m.liRight).toBeLessThanOrEqual(m.iw)
 })
 
+test('import sheet: the button label fits, the separator error has its own line', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 375, height: 812 })
+  await openApp(page)
+  await page.goto('/#/new')
+  await page.getByRole('button', { name: 'Импорт текста' }).click()
+  const dialog = page.getByRole('dialog')
+  const submit = dialog.getByRole('button', { name: /^Импортировать/ })
+  const error = dialog.getByText('Карточки не найдены')
+  const fits = () => submit.evaluate((el) => el.scrollWidth <= el.clientWidth)
+
+  await expect(submit).toBeDisabled()
+  expect(await fits()).toBe(true)
+  await expect(error).toBeHidden() // nothing typed, nothing to complain about
+
+  await dialog.locator('textarea').fill('apple')
+  await expect(error).toBeVisible()
+  expect(await fits()).toBe(true)
+
+  await dialog.locator('textarea').fill('apple, яблоко')
+  await expect(submit).toBeEnabled()
+  await expect(error).toBeHidden()
+  expect(await fits()).toBe(true)
+})
+
 test('long word and fast swipes never widen the flashcards page', async ({ page }) => {
   await openApp(page)
   await seedDeck(page, 'long', 5, LONG)
