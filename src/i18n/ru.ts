@@ -50,7 +50,8 @@ export const ru = {
     import: 'Импорт',
     share: 'Поделиться набором',
     delete: 'Удалить набор',
-    deleted: (title: string) => `Набор «${title}» удалён`,
+    // The verb goes first: a narrow toast cuts the end of the message, not its meaning.
+    deleted: (title: string) => `Удалён набор «${title}»`,
     cardDeleted: 'Карточка удалена',
     deleteCard: 'Удалить карточку',
     cardsTitle: 'Карточки в наборе',

@@ -1,6 +1,6 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterAll, afterEach, beforeAll, expect, it, vi } from 'vitest'
-import { ToastProvider, useToast } from './Toast'
+import { ToastProvider, useToast } from './index'
 
 const nativeAnimate = Object.getOwnPropertyDescriptor(Element.prototype, 'animate')
 beforeAll(() => {

@@ -84,6 +84,7 @@ flowchart LR
 - **Префикс `flipwise.`**, потому что GitHub Pages держит все проекты пользователя на одном origin (`lib/storage.ts`).
 - **`MAX_CARDS = 250`**, потому что все карточки колоды смонтированы на странице: 600 открываются ~0,8 с при CPU ×4 (`lib/limits.ts`). Старые большие колоды не обрезаются; причина не задокументирована.
 - **Удаление с «Отменить» вместо диалога**: причина не задокументирована (правило в `CLAUDE.md`; снимок и восстановление в `db/decks.ts`).
+- **Позицию тоста задаёт экран**, а не вызывающий код (`useToastPlacement`, `design/Toast`): тост переживает навигацию, и только экран знает, какие кнопки у него внизу. `StudyBar` поднимает тосты наверх, главная и редактор — над нижней кнопкой. Опция `top` нужна только тостам, показанным до монтирования экрана сессии (`useRestartUndo`).
 - **Чанки `ai-*`**, потому что SDK весят ~1 МБ и нужны только при генерации: `vite.config.ts` даёт им имена `ai-*`, убирает из precache и кэширует при первом использовании; SDK грузятся через `import()` в `ai/providers/*`.
 - **Без анимации на «назад»**, потому что система уже показала свой снимок, а `mode="wait"` дал бы пустой кадр (`app/RootLayout.tsx`).
 
@@ -92,7 +93,7 @@ flowchart LR
 - Цикл импортов: `app/SettingsContext.tsx` → `settings/SettingsSheet` → `AiSection.tsx` → `useKeyCheck.ts` → `ai/AiErrorBox.tsx` → `app/SettingsContext.tsx`.
 - Папки зависят друг от друга: `app` ↔ features (`useBack`, `RouteError`, `SettingsContext`, `theme`), `study` ↔ `learn`/`test` (обратная сторона — `study/sessionProgress.ts`), `i18n` ↔ `lib` (`i18n/ru.ts`, `lib/languages.ts`).
 - Таблицы читаются мимо `db/hooks.ts`: `study/useSessionProgress.ts`, `flashcards/FlashcardsPage/useFlashSession.ts`, `search/SearchPage.tsx`, `ai/ExamplesSheet.tsx`. `lib/backupImport.ts` сам пишет в базу.
-- Файлы компонентов длиннее ~200 строк: `flashcards/SwipeCard.tsx` (268), `learn/LearnPage.tsx` (205), `ai/ExamplesSheet.tsx` (236), `decks/ImportSheet.tsx` (227), `flashcards/FlashcardsPage/index.tsx` (223), `decks/DeckEditor/index.tsx` (212), `learn/QuestionView/index.tsx` (210), `ai/BulkExamplesSheet.tsx` (209).
+- Файлы компонентов длиннее ~200 строк: `flashcards/SwipeCard.tsx` (268), `learn/LearnPage.tsx` (205), `ai/ExamplesSheet.tsx` (236), `decks/ImportSheet.tsx` (232), `flashcards/FlashcardsPage/index.tsx` (223), `decks/DeckEditor/index.tsx` (214), `learn/QuestionView/index.tsx` (210), `ai/BulkExamplesSheet.tsx` (209).
 - Тест длиннее ~300 строк: `decks/DeckEditor/index.test.tsx` (311).
 - Минимум карточек задан числом `2` вместо `MIN_CARDS`: `decks/DeckPage/ModeTiles.tsx`, `hard/HardStudyButtons.tsx`.
 - Русский текст вне `i18n/ru.ts`: название и описание демо-колоды (`db/seed.ts`).

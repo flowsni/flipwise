@@ -18,6 +18,7 @@ import {
   pressProps,
   Ring,
   TopBar,
+  useToastPlacement,
 } from '@/design'
 import { t } from '@/i18n/ru'
 import { InstallHint } from './InstallHint'
@@ -27,6 +28,9 @@ export function HomePage() {
   const hard = useHardCards()
   const navigate = useNavigate()
   const settings = useSettingsSheet()
+  // shortcut: also lifts toasts at ≥640px, where the bottom button is hidden; add an `sm` rule
+  // if that gets in the way.
+  useToastPlacement('raised')
 
   // Render only once everything is loaded: a search icon or a «Трудные» pill that arrives
   // later would shift the page.
