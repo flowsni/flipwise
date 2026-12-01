@@ -21,11 +21,13 @@ const hoverLift = 'transition-[translate] hover:-translate-y-[3px]'
 export function ModeTiles({
   deckId,
   cardCount,
+  flashSession,
   learnSession,
   testSession,
 }: {
   deckId: string
   cardCount: number
+  flashSession: SessionProgress | null
   learnSession: SessionProgress | null
   testSession: SessionProgress | null
 }) {
@@ -37,9 +39,12 @@ export function ModeTiles({
         deckId={deckId}
         icon={<IconCards />}
         title={t.deck.flashcards}
-        hint={t.deck.flashcardsHint}
+        hint={cardCount ? t.deck.flashcardsHint : t.deck.addCardsFirst}
         tone="coral"
         disabled={!cardCount}
+        session={flashSession}
+        sessionText={(s) => t.deck.flashProgress(s.done + 1, s.total)}
+        restartLabel={t.deck.restartFlashcards}
       />
       <ModeTile
         to="learn"
@@ -112,7 +117,7 @@ function ModeTile({
   sessionText,
   restartLabel,
 }: {
-  to: StudyMode | 'flashcards'
+  to: StudyMode
   deckId: string
   icon: ReactNode
   title: string

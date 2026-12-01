@@ -34,6 +34,14 @@ describe('sessionProgress', () => {
     expect(sessionProgress('test', test(), ids)).toEqual({ done: 1, total: 3 })
   })
 
+  it('counts the stored queue for Flashcards, deleted cards included', () => {
+    const flash = { version: 1, queue: ['a', 'gone', 'b'], index: 1, history: [{ cardId: 'a' }] }
+    expect(sessionProgress('flashcards', flash, ids)).toEqual({ done: 1, total: 3 })
+    expect(sessionProgress('flashcards', { ...flash, history: [] }, ids)).toBeNull()
+    // Every card still to show is deleted: nothing to continue.
+    expect(sessionProgress('flashcards', flash, new Set(['a']))).toBeNull()
+  })
+
   it('returns null for sessions the study pages would not resume', () => {
     expect(sessionProgress('learn', null, ids)).toBeNull()
     expect(sessionProgress('learn', learn({ version: 3 as never }), ids)).toBeNull()

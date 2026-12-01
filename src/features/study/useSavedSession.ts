@@ -14,7 +14,7 @@ export interface SavedSession<T> {
 }
 
 /**
- * Loads the unfinished Learn/Test session of a deck. "?fresh=1" (the deck page's
+ * Loads the unfinished session of a deck's study mode. "?fresh=1" (the deck page's
  * «Начать заново») discards it instead. Guards against setting state after unmount.
  */
 export function useSavedSession<T>(

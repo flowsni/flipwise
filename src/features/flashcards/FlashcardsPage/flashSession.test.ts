@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import {
+  acceptFlashSession,
   createSession,
+  flashUnfinished,
   type HistoryEntry,
   flashSessionReducer as reduce,
   roundResults,
@@ -56,6 +58,27 @@ describe('flashSessionReducer', () => {
     const s = reduce(start(), { type: 'skipped' })
     expect(s.index).toBe(1)
     expect(s.history).toEqual([])
+  })
+})
+
+describe('saved round', () => {
+  const swiped = { queue: ['a', 'b', 'c'], index: 1, history: [entry('a', 0)] }
+  const saved = { version: 1 as const, ...swiped }
+
+  it('is unfinished after a swipe and before the summary', () => {
+    expect(flashUnfinished(swiped)).toBe(true)
+    expect(flashUnfinished({ ...swiped, history: [] })).toBe(false)
+    expect(flashUnfinished({ ...swiped, index: 3 })).toBe(false)
+  })
+
+  it('accepts only a round the page can continue', () => {
+    expect(acceptFlashSession(saved)).toBe(true)
+    expect(acceptFlashSession({ ...saved, version: 2 as never })).toBe(false)
+    expect(acceptFlashSession({ ...saved, queue: [] })).toBe(false)
+    // Skipped cards move the index without a swipe: nothing to continue.
+    expect(acceptFlashSession({ ...saved, history: [] })).toBe(false)
+    expect(acceptFlashSession({ ...saved, index: 3 })).toBe(false)
+    expect(acceptFlashSession({ version: 1 })).toBe(false)
   })
 })
 

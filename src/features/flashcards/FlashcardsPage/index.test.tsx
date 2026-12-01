@@ -1,91 +1,18 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { StrictMode } from 'react'
-import { MemoryRouter, Route, Routes } from 'react-router'
-import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
-import { createDeck, db, type ExampleItem } from '@/db'
-import { ToastProvider } from '@/design'
+import { fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { describe, expect, it, vi } from 'vitest'
+import { db } from '@/db'
 import { t } from '@/i18n/ru'
 import { getSetting, setSetting } from '@/lib'
-import { FlashcardsPage } from '.'
+import {
+  cardLabel,
+  renderDeck,
+  sentences,
+  settle,
+  setupFlashcardTests,
+  shownCard,
+} from './testHarness'
 
-// happy-dom's Animation.cancel() rejects `finished` without marking it handled (browsers do, per
-// the Web Animations spec), so Motion stopping a native animation shows up as an unhandled
-// rejection. Without Element.prototype.animate, Motion animates in JS and never hits it.
-const nativeAnimate = Object.getOwnPropertyDescriptor(Element.prototype, 'animate')
-beforeAll(() => {
-  delete (Element.prototype as Partial<Element>).animate
-})
-afterAll(() => {
-  if (nativeAnimate) Object.defineProperty(Element.prototype, 'animate', nativeAnimate)
-})
-
-afterEach(async () => {
-  setSetting('flash.content', 'words')
-  setSetting('study.limit', 0)
-  setSetting('study.scope', 'all')
-  await Promise.all([db.decks.clear(), db.cards.clear(), db.progress.clear()])
-})
-
-const words = [
-  { term: 'one', definition: 'один' },
-  { term: 'two', definition: 'два' },
-  { term: 'three', definition: 'три' },
-]
-
-async function renderDeck(
-  options: {
-    examples?: Record<string, ExampleItem[]>
-    defLang?: string
-    cards?: { term: string; definition: string }[]
-    query?: string
-    hard?: string[]
-  } = {},
-) {
-  const deckId = await createDeck(
-    { title: 'Deck', termLang: 'en', defLang: options.defLang ?? 'ru', level: 'A1' },
-    options.cards ?? words,
-  )
-  for (const card of await db.cards.where({ deckId }).toArray()) {
-    const items = options.examples?.[card.term]
-    if (items) {
-      await db.cards.update(card.id, {
-        examples: { items, provider: 'anthropic', model: 'test', createdAt: 1 },
-      })
-    }
-    if (options.hard?.includes(card.term)) {
-      await db.progress.put({
-        cardId: card.id,
-        deckId,
-        flash: 'learning',
-        learnStage: 0,
-        correct: 0,
-        wrong: 3,
-        lastSeenAt: 1,
-      })
-    }
-  }
-  render(
-    <StrictMode>
-      <ToastProvider>
-        <MemoryRouter initialEntries={[`/deck/${deckId}/flashcards${options.query ?? ''}`]}>
-          <Routes>
-            <Route path="/deck/:deckId/flashcards" element={<FlashcardsPage />} />
-          </Routes>
-        </MemoryRouter>
-      </ToastProvider>
-    </StrictMode>,
-  )
-  return deckId
-}
-
-const cardLabel = (term: string) => `${t.flash.flip}. ${term}`
-const settle = () => new Promise((r) => setTimeout(r, 300))
-const shownCard = () => screen.getByRole('button', { name: new RegExp(`^${t.flash.flip}\\. `) })
-
-const sentences = {
-  one: [{ text: 'I have [[one]] cat', translation: 'У меня [[одна]] кошка' }],
-  two: [{ text: '[[Two]] dogs bark', translation: 'Лают две собаки' }],
-}
+setupFlashcardTests()
 
 describe('FlashcardsPage', () => {
   it('"?scope=hard" studies the hard words without changing the remembered scope', async () => {
@@ -136,7 +63,14 @@ describe('FlashcardsPage', () => {
       expect(flashes).toEqual(['known', 'known', 'learning'])
     })
     await settle()
-    expect(put.mock.contexts).toEqual(Array(3).fill(expect.objectContaining({ name: 'progress' })))
+    // Each swipe writes its progress, then the round; the last one deletes the round instead.
+    expect(put.mock.contexts.map((store) => (store as IDBObjectStore).name)).toEqual([
+      'progress',
+      'sessions',
+      'progress',
+      'sessions',
+      'progress',
+    ])
   })
 
   it('ignores a swipe still animating when the round restarts', async () => {

@@ -43,6 +43,9 @@ export const ru = {
     restartShort: 'Заново',
     restartLearn: 'Начать заучивание заново',
     restartTest: 'Начать тест заново',
+    restartFlashcards: 'Начать карточки заново',
+    addCardsFirst: 'Сначала добавьте карточки',
+    flashProgress: (n: number, total: number) => `Карточка ${n} из ${total}`,
     learnProgress: (round: number, done: number, total: number) =>
       `Выучено ${done} из ${total} · раунд ${round}`,
     testProgress: (done: number, total: number) => `Отвечено ${done} из ${total}`,
