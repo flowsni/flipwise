@@ -4,6 +4,7 @@ import {
   type ReactNode,
   useCallback,
   useContext,
+  useEffect,
   useMemo,
   useRef,
   useState,
@@ -16,6 +17,7 @@ import { spring } from './motion'
 
 export interface ToastOptions {
   message: string
+  focusAction?: boolean
   action?: { label: string; onClick: () => void }
   /** ms; 0 keeps the toast until dismissed. */
   duration?: number
@@ -45,15 +47,32 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   const nextId = useRef(1)
   const timers = useRef(new Map<number, ReturnType<typeof setTimeout>>())
   const durations = useRef(new Map<number, number>())
+  const hovered = useRef(new Set<number>())
+  const focused = useRef(new Set<number>())
+
+  useEffect(
+    () => () => {
+      for (const timer of timers.current.values()) clearTimeout(timer)
+    },
+    [],
+  )
 
   const dismiss = useCallback((id: number) => {
     setItems((list) => list.filter((t) => t.id !== id))
     clearTimeout(timers.current.get(id))
     timers.current.delete(id)
+    durations.current.delete(id)
+    hovered.current.delete(id)
+    focused.current.delete(id)
   }, [])
 
   const show = useCallback(
     (options: ToastOptions) => {
+      for (const timer of timers.current.values()) clearTimeout(timer)
+      timers.current.clear()
+      durations.current.clear()
+      hovered.current.clear()
+      focused.current.clear()
       const id = nextId.current++
       // One toast at a time keeps the bottom of the screen calm.
       setItems([{ ...options, id }])
@@ -72,6 +91,8 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   // WCAG 2.2.1: pause auto-dismiss while the toast is hovered or focused.
   const pause = (id: number) => clearTimeout(timers.current.get(id))
   const resume = (id: number) => {
+    if (hovered.current.has(id) || focused.current.has(id)) return
+    clearTimeout(timers.current.get(id))
     const duration = durations.current.get(id) ?? 0
     if (duration > 0)
       timers.current.set(
@@ -104,19 +125,33 @@ export function ToastProvider({ children }: { children: ReactNode }) {
                     animate={{ opacity: 1, y: 0, scale: 1 }}
                     exit={{ opacity: 0, y: top ? -16 : 16, scale: 0.97 }}
                     transition={spring}
-                    onMouseEnter={() => pause(item.id)}
-                    onMouseLeave={() => resume(item.id)}
-                    onFocus={() => pause(item.id)}
-                    onBlur={() => resume(item.id)}
+                    onMouseEnter={() => {
+                      hovered.current.add(item.id)
+                      pause(item.id)
+                    }}
+                    onMouseLeave={() => {
+                      hovered.current.delete(item.id)
+                      resume(item.id)
+                    }}
+                    onFocus={() => {
+                      focused.current.add(item.id)
+                      pause(item.id)
+                    }}
+                    onBlur={(event) => {
+                      if (event.currentTarget.contains(event.relatedTarget)) return
+                      focused.current.delete(item.id)
+                      resume(item.id)
+                    }}
                     className={`pointer-events-auto flex max-w-md items-center gap-3 rounded-2xl bg-toast py-2 pr-2 pl-4 text-[1.0625rem] text-toast-ink shadow-float ${top ? 'mt-16' : 'mb-2'}`}
                   >
                     <span className="flex-1">{item.message}</span>
                     {item.action && (
                       <button
+                        ref={item.focusAction ? focusAction : undefined}
                         type="button"
                         onClick={() => {
-                          item.action?.onClick()
                           dismiss(item.id)
+                          item.action?.onClick()
                         }}
                         className="min-h-11 rounded-xl px-4 font-semibold text-toast-action hover:bg-white/10 dark:hover:bg-black/5"
                       >
@@ -140,4 +175,8 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       )}
     </ToastContext.Provider>
   )
+}
+
+function focusAction(button: HTMLButtonElement | null) {
+  button?.focus({ preventScroll: true })
 }

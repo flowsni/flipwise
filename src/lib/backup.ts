@@ -1,7 +1,6 @@
 import { z } from 'zod'
 import type { FlipwiseDB } from '@/db/db'
 import { LEVELS } from '@/db/types'
-import { newId } from './ids'
 
 const BACKUP_VERSION = 1
 
@@ -117,67 +116,6 @@ export function parseBackup(text: string): Backup {
     .filter((p) => cardIds.has(p.cardId))
     .map((p) => ({ ...p, deckId: deckOfCard.get(p.cardId)! }))
   return { ...data, cards, progress }
-}
-
-export type ImportMode = 'replace' | 'merge'
-
-/**
- * Imports a backup. "replace" wipes everything first. "merge" adds data, giving new ids to decks
- * whose id already exists (so nothing is overwritten). Shared single-deck files always become
- * new decks. Returns the number of imported decks.
- */
-export async function importBackup(
-  db: FlipwiseDB,
-  backup: Backup,
-  mode: ImportMode,
-): Promise<number> {
-  return db.transaction('rw', [db.decks, db.cards, db.progress, db.sessions], async () => {
-    if (mode === 'replace') {
-      await Promise.all([
-        db.decks.clear(),
-        db.cards.clear(),
-        db.progress.clear(),
-        db.sessions.clear(),
-      ])
-    }
-    const existingDecks = new Set((await db.decks.toCollection().primaryKeys()) as string[])
-    const existingCards = new Set((await db.cards.toCollection().primaryKeys()) as string[])
-    const forceNew = backup.kind === 'deck'
-    const deckIdMap = new Map<string, string>()
-    const cardIdMap = new Map<string, string>()
-    const now = Date.now()
-    for (const d of backup.decks) {
-      deckIdMap.set(d.id, forceNew || existingDecks.has(d.id) ? newId() : d.id)
-    }
-    for (const c of backup.cards) {
-      const deckRemapped = deckIdMap.get(c.deckId) !== c.deckId
-      cardIdMap.set(c.id, deckRemapped || existingCards.has(c.id) ? newId() : c.id)
-    }
-    await db.decks.bulkAdd(
-      backup.decks.map((d) => ({
-        ...d,
-        id: deckIdMap.get(d.id)!,
-        ...(forceNew ? { createdAt: now, updatedAt: now } : {}),
-      })),
-    )
-    await db.cards.bulkAdd(
-      backup.cards.map((c) => ({
-        ...c,
-        id: cardIdMap.get(c.id)!,
-        deckId: deckIdMap.get(c.deckId)!,
-      })),
-    )
-    if (!forceNew) {
-      await db.progress.bulkPut(
-        backup.progress.map((p) => ({
-          ...p,
-          cardId: cardIdMap.get(p.cardId)!,
-          deckId: deckIdMap.get(p.deckId)!,
-        })),
-      )
-    }
-    return backup.decks.length
-  })
 }
 
 export function backupFileName(backup: Backup): string {
