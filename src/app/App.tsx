@@ -22,7 +22,11 @@ export function App() {
     <ErrorBoundary>
       <MotionConfig reducedMotion="user">
         <ToastProvider>
-          <SettingsProvider>
+          <SettingsProvider
+            onDataReplaced={() => {
+              void router.navigate('/', { replace: true })
+            }}
+          >
             <RouterProvider router={router} />
             <UpdatePrompt />
           </SettingsProvider>

@@ -11,11 +11,13 @@ import {
 } from 'react'
 import { createPortal } from 'react-dom'
 import { ToastView } from './ToastView'
-import { useToastTimers } from './useToastTimers'
+import { useToastTimer } from './useToastTimer'
 
 export interface ToastOptions {
   message: string
   action?: { label: string; onClick: () => void }
+  /** Moves focus to the action: the control that had it is gone. */
+  focusAction?: boolean
   /** ms; 0 keeps the toast until dismissed. */
   duration?: number
   /** For toasts shown before a study screen mounts: without it they appear below, then jump up. */
@@ -68,14 +70,14 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   const remove = useCallback((id: number) => {
     setItems((list) => list.filter((t) => t.id !== id))
   }, [])
-  const { start, pause, resume } = useToastTimers(remove)
+  const timer = useToastTimer(remove)
 
   const dismiss = useCallback(
     (id: number) => {
-      pause(id)
+      timer.stop(id)
       remove(id)
     },
-    [pause, remove],
+    [timer, remove],
   )
 
   const show = useCallback(
@@ -83,10 +85,10 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       const id = nextId.current++
       // One toast at a time keeps the bottom of the screen calm.
       setItems([{ ...options, id }])
-      start(id, options.duration ?? (options.action ? 5000 : 3000))
+      timer.start(id, options.duration ?? (options.action ? 5000 : 3000))
       return id
     },
-    [start],
+    [timer],
   )
 
   const api = useMemo(() => ({ show, dismiss, setPlacement }), [show, dismiss])
@@ -108,8 +110,8 @@ export function ToastProvider({ children }: { children: ReactNode }) {
                 key={item.id}
                 toast={item}
                 position={item.top ? 'top' : placement}
-                onPause={() => pause(item.id)}
-                onResume={() => resume(item.id)}
+                onHold={(reason) => timer.hold(item.id, reason)}
+                onRelease={(reason) => timer.release(item.id, reason)}
                 onDismiss={() => dismiss(item.id)}
               />
             ))}

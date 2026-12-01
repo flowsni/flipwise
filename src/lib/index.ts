@@ -6,15 +6,16 @@ export {
   normalize,
   typoSegments,
 } from './answerMatch'
-export type { Backup, ImportMode } from './backup'
+export type { Backup } from './backup'
 export {
   BackupError,
   backupFileName,
   exportAll,
   exportDeck,
-  importBackup,
   parseBackup,
 } from './backup'
+export type { ImportOptions as BackupImportOptions } from './backupImport'
+export { importBackup, inspectBackup } from './backupImport'
 export { findDuplicates } from './duplicates'
 export { hasExamples } from './examples'
 export { downloadFile, pickFile, shareOrDownloadJson } from './files'

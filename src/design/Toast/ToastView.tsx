@@ -4,6 +4,7 @@ import { IconX } from '@/design/icons'
 import { spring } from '@/design/motion'
 import { t } from '@/i18n/ru'
 import type { ToastOptions, ToastPlacement } from './index'
+import type { Hold } from './useToastTimer'
 
 // mb-20 (80px) clears the bottom bars of the home screen (60px) and the editor (68px).
 const positions: Record<ToastPlacement, string> = {
@@ -15,14 +16,14 @@ const positions: Record<ToastPlacement, string> = {
 export function ToastView({
   toast,
   position,
-  onPause,
-  onResume,
+  onHold,
+  onRelease,
   onDismiss,
 }: {
   toast: ToastOptions
   position: ToastPlacement
-  onPause: () => void
-  onResume: () => void
+  onHold: (reason: Hold) => void
+  onRelease: (reason: Hold) => void
   onDismiss: () => void
 }) {
   const top = position === 'top'
@@ -34,11 +35,13 @@ export function ToastView({
       animate={{ opacity: 1, y: 0, scale: 1 }}
       exit={{ opacity: 0, y: top ? -16 : 16, scale: 0.97 }}
       transition={spring}
-      // WCAG 2.2.1: pause auto-dismiss while the toast is hovered or focused.
-      onMouseEnter={onPause}
-      onMouseLeave={onResume}
-      onFocus={onPause}
-      onBlur={onResume}
+      onMouseEnter={() => onHold('hover')}
+      onMouseLeave={() => onRelease('hover')}
+      onFocus={() => onHold('focus')}
+      onBlur={(event) => {
+        // Focus moving between the toast's own buttons is not leaving it.
+        if (!event.currentTarget.contains(event.relatedTarget)) onRelease('focus')
+      }}
       className={`pointer-events-auto col-start-1 row-start-1 flex max-w-md items-center gap-3 rounded-2xl bg-toast py-2 pr-2 pl-4 text-[1.0625rem] text-toast-ink shadow-float ${positions[position]}`}
     >
       <span title={toast.message} className="line-clamp-2 min-w-0 flex-1 [overflow-wrap:anywhere]">
@@ -46,10 +49,12 @@ export function ToastView({
       </span>
       {toast.action && (
         <button
+          ref={toast.focusAction ? focusAction : undefined}
           type="button"
           onClick={() => {
-            toast.action?.onClick()
+            // First: the action may show its own toast.
             onDismiss()
+            toast.action?.onClick()
           }}
           className="min-h-11 shrink-0 rounded-xl px-4 font-semibold whitespace-nowrap text-toast-action hover:bg-white/10 dark:hover:bg-black/5"
         >
@@ -66,4 +71,9 @@ export function ToastView({
       </IconButton>
     </motion.div>
   )
+}
+
+// Outside the component: a stable ref runs on mount only.
+function focusAction(button: HTMLButtonElement | null) {
+  button?.focus({ preventScroll: true })
 }
