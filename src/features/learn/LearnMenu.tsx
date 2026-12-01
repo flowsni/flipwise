@@ -21,7 +21,7 @@ export function LearnMenu({
   const toggle = (type: LearnType) => {
     const next = types.includes(type) ? types.filter((x) => x !== type) : [...types, type]
     if (!next.length) {
-      toast.show({ message: t.learn.needType, top: true })
+      toast.show({ message: t.learn.needType })
       return
     }
     onTypes(next)

@@ -12,6 +12,7 @@ import {
   SectionHeader,
   TopBar,
   useToast,
+  useToastPlacement,
 } from '@/design'
 import { ImportSheet } from '@/features/decks/ImportSheet'
 import { t } from '@/i18n/ru'
@@ -34,6 +35,7 @@ function EditorForm({ deck }: { deck?: Deck }) {
   const navigate = useNavigate()
   const back = useBack(deck ? `/deck/${deck.id}` : '/')
   const toast = useToast()
+  useToastPlacement('raised')
   const { meta, set: setMeta, flagMissingTitle } = useDeckMeta(deck)
   const rows = useDeckRows(deck)
   const [importState, setImportState] = useState<{ open: boolean; text: string; rowKey?: string }>({

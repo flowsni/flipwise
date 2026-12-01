@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, type Locator, type Page, test } from '@playwright/test'
 import { openApp, seedDeck } from './helpers'
 
 const LONG = 'a'.repeat(80)
@@ -130,4 +130,80 @@ test('Test: Enter moves to the next text field, on the last one it closes the ke
   await page.keyboard.press('Enter')
   await expect(fields.last()).not.toBeFocused()
   await expect(page).toHaveURL(/\/test/) // Enter did not submit the whole test
+})
+
+test.describe('toasts stay clear of the bottom buttons', () => {
+  test.use({ viewport: { width: 375, height: 812 } })
+
+  const toastAt = (page: Page, placement: 'bottom' | 'raised' | 'top') =>
+    page.locator(`[data-placement="${placement}"]`)
+
+  /** Waits for the enter spring to settle, then compares the two rectangles. */
+  async function expectApart(toast: Locator, button: Locator) {
+    await expect(toast).toHaveCSS('transform', 'none')
+    const a = (await toast.boundingBox())!
+    const b = (await button.boundingBox())!
+    expect(a.y + a.height <= b.y || b.y + b.height <= a.y).toBe(true)
+  }
+
+  async function deleteDeck(page: Page, id: string) {
+    await page.locator(`main a[href="#/deck/${id}"]`).click()
+    await page.getByRole('button', { name: 'Ещё', exact: true }).click()
+    await page.getByRole('menuitem', { name: 'Удалить набор' }).click()
+  }
+
+  test('home: above «Создать набор», «Отменить» works', async ({ page }) => {
+    await openApp(page)
+    await seedDeck(page, 'big', 5)
+    await deleteDeck(page, 'big')
+    const toast = toastAt(page, 'raised')
+    await expectApart(toast, page.getByRole('button', { name: 'Создать набор' }))
+    await toast.getByRole('button', { name: 'Отменить' }).click()
+    await expect(page.locator('main a[href="#/deck/big"]')).toBeVisible()
+  })
+
+  test('editor: above «Добавить карточку»', async ({ page }) => {
+    await openApp(page)
+    await page.goto('/#/new')
+    await page.getByRole('button', { name: 'Импорт текста' }).click()
+    await page.getByRole('dialog').locator('textarea').fill('apple - яблоко')
+    await page
+      .getByRole('dialog')
+      .getByRole('button', { name: /^Импортировать/ })
+      .click()
+    await expectApart(
+      toastAt(page, 'raised'),
+      page.getByRole('button', { name: 'Добавить карточку' }),
+    )
+  })
+
+  test('a toast carried to flashcards moves to the top', async ({ page }) => {
+    await openApp(page)
+    await seedDeck(page, 'big', 5)
+    await page.goto('/#/deck/big')
+    await page.getByRole('button', { name: 'Ещё: word number 4' }).click()
+    await page.getByRole('menuitem', { name: 'Удалить карточку' }).click()
+    await page
+      .getByRole('link', { name: /^Карточки/ })
+      .first()
+      .click()
+    const toast = toastAt(page, 'top')
+    const know = page.getByRole('button', { name: 'Знаю', exact: true })
+    await expectApart(toast, know)
+    await expectApart(toast, page.getByRole('button', { name: 'Учу', exact: true }))
+    await know.click()
+    await expect(page.getByRole('progressbar', { name: '2 из 4' })).toBeVisible()
+  })
+
+  test('a long deck title takes at most two lines', async ({ page }) => {
+    await openApp(page)
+    await seedDeck(page, 'big', 5, undefined, 'Щ'.repeat(100))
+    await deleteDeck(page, 'big')
+    const text = toastAt(page, 'raised').locator('span').first()
+    await expect(text).toHaveText(/^Удалён набор/)
+    const lines = await text.evaluate(
+      (el) => el.clientHeight / Number.parseFloat(getComputedStyle(el).lineHeight),
+    )
+    expect(lines).toBeLessThanOrEqual(2.1)
+  })
 })
