@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useBlocker, useNavigate, useParams } from 'react-router'
 import { NotFound } from '@/app/RouteError'
 import { useBack } from '@/app/useBack'
@@ -61,12 +61,16 @@ function EditorForm({ deck }: { deck?: Deck }) {
     return () => window.removeEventListener('beforeunload', h)
   }, [dirty])
 
-  const addRow = () => {
-    if (rows.full) return
+  const { add } = rows
+  const addRow = useCallback(() => {
     // A new row would be hidden by an active filter.
     setQuery('')
-    rows.add()
-  }
+    add()
+  }, [add])
+  const onPasteImport = useCallback(
+    (text: string, rowKey?: string) => setImportState({ open: true, text, rowKey }),
+    [],
+  )
 
   const importRows = (cards: ParsedCard[], replaceKey?: string) => {
     setQuery('')
@@ -179,7 +183,7 @@ function EditorForm({ deck }: { deck?: Deck }) {
           onRemove={rows.remove}
           onReorder={rows.reorder}
           onAdd={addRow}
-          onPasteImport={(text, rowKey) => setImportState({ open: true, text, rowKey })}
+          onPasteImport={onPasteImport}
         />
       </main>
 

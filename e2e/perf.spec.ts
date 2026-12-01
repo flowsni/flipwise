@@ -72,3 +72,31 @@ test('opening a 250-card deck @perf', async ({ page }) => {
   console.log(`open 250-card deck @4x CPU: ${ms} ms`)
   expect(ms).toBeLessThan(500)
 })
+
+test('typing in a 250-card editor re-measures only the edited row @perf', async ({ page }) => {
+  await openApp(page)
+  await seedDeck(page, 'big', 250)
+  const cdp = await page.context().newCDPSession(page)
+  await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 })
+  await page.goto('/#/deck/big/edit')
+  const input = page.getByLabel('Термин 3', { exact: true })
+  await input.waitFor()
+  await input.click()
+  await page.waitForTimeout(1000)
+  await page.evaluate(() => {
+    const w = window as unknown as { __rects: number }
+    w.__rects = 0
+    const orig = Element.prototype.getBoundingClientRect
+    Element.prototype.getBoundingClientRect = function () {
+      w.__rects++
+      return orig.call(this)
+    }
+  })
+  const longTasks = await trackLongTasks(page)
+  await input.pressSequentially('abcdefghij', { delay: 100 })
+  await page.waitForTimeout(800)
+  const rects = await page.evaluate(() => (window as unknown as { __rects: number }).__rects)
+  console.log(`editor: ${rects} getBoundingClientRect for 10 keystrokes`)
+  expect(rects).toBeLessThanOrEqual(40)
+  expect(Math.max(0, ...(await longTasks()))).toBeLessThan(50)
+})
