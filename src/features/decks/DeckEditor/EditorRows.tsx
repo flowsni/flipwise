@@ -1,9 +1,9 @@
-import { AnimatePresence, Reorder } from 'motion/react'
 import { useMemo } from 'react'
 import { SearchField } from '@/design'
 import { t } from '@/i18n/ru'
 import { findDuplicates, matchesQuery } from '@/lib'
-import { EditorRow } from './EditorRow'
+import { RowList } from './RowList'
+import { RowsContext } from './rowsContext'
 import type { Row } from './useDeckRows'
 
 /** The filter field appears once the set has this many cards. */
@@ -32,7 +32,7 @@ export function EditorRows({
   defLang: string
   onUpdate: (key: string, patch: Partial<Row>) => void
   onRemove: (key: string) => void
-  onReorder: (rows: Row[]) => void
+  onReorder: (keys: string[]) => void
   onAdd: () => void
   onPasteImport: (text: string, rowKey?: string) => void
 }) {
@@ -57,13 +57,23 @@ export function EditorRows({
     return j < 0 ? undefined : t.editor.duplicateOf(j + 1, rows[j]!.definition.trim())
   }
 
-  const onPaste = (row: Row) => (e: React.ClipboardEvent<HTMLInputElement>) => {
-    const text = e.clipboardData.getData('text')
-    const lines = text.split(/\r?\n/).filter((l) => l.trim())
-    if (lines.length >= 2 || text.includes('\t')) {
-      e.preventDefault()
-      onPasteImport(text, row.term || row.definition ? undefined : row.key)
-    }
+  const keyList = rows.map((r) => r.key).join(',')
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a new array only when the keys change
+  const keys = useMemo(() => rows.map((r) => r.key), [keyList])
+  const indexOf = useMemo(() => new Map(keys.map((k, i) => [k, i])), [keys])
+  const ctx = {
+    rows,
+    indexOf,
+    duplicateHint,
+    isShown,
+    lastShown,
+    termLang,
+    defLang,
+    filtering,
+    onUpdate,
+    onRemove,
+    onPasteImport,
+    onAdd,
   }
 
   if (!loaded) return null
@@ -92,27 +102,9 @@ export function EditorRows({
         </div>
       )}
 
-      <Reorder.Group axis="y" values={rows} onReorder={onReorder} className="flex flex-col gap-2.5">
-        <AnimatePresence initial={false}>
-          {rows.map((row, i) => (
-            <EditorRow
-              key={row.key}
-              row={row}
-              index={i}
-              termLang={termLang}
-              defLang={defLang}
-              duplicateOf={duplicateHint(i)}
-              hidden={!isShown(row)}
-              draggable={!filtering}
-              onChange={(patch) => onUpdate(row.key, patch)}
-              onRemove={() => onRemove(row.key)}
-              onPaste={onPaste(row)}
-              // Enter adds a card in the last row you can see (with a filter, not the deck's last one).
-              onEnterLast={i === lastShown ? onAdd : undefined}
-            />
-          ))}
-        </AnimatePresence>
-      </Reorder.Group>
+      <RowsContext value={ctx}>
+        <RowList keys={keys} onReorder={onReorder} />
+      </RowsContext>
     </>
   )
 }

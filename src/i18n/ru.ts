@@ -86,7 +86,7 @@ export const ru = {
     newTitle: 'Новый набор',
     editTitle: 'Редактирование',
     title: 'Название',
-    titlePlaceholder: 'Например, «Английский: путешествия»',
+    titlePlaceholder: 'Английский: путешествия',
     description: 'Описание',
     descriptionPlaceholder: 'Необязательно',
     termLang: 'Язык термина',

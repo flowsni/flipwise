@@ -1,102 +1,75 @@
 import { motion, Reorder, useDragControls } from 'motion/react'
-import { IconButton, IconGrip, IconX, inputClass } from '@/design'
+import { memo } from 'react'
+import { IconButton, IconGrip, IconX } from '@/design'
 import { t } from '@/i18n/ru'
-import type { Row } from './useDeckRows'
+import { RowFields } from './RowFields'
 
-export function EditorRow({
-  row,
+/** The draggable shell of a row; it does not re-render while its fields are typed in. */
+export const EditorRow = memo(function EditorRow({
+  rowKey,
   index,
-  termLang,
-  defLang,
-  duplicateOf,
-  onChange,
-  onRemove,
-  onPaste,
-  onEnterLast,
   hidden,
   draggable,
+  onRemove,
 }: {
-  row: Row
+  rowKey: string
   index: number
-  termLang: string
-  defLang: string
-  duplicateOf?: string
-  onChange: (patch: Partial<Row>) => void
-  onRemove: () => void
-  onPaste: (e: React.ClipboardEvent<HTMLInputElement>) => void
-  onEnterLast?: () => void
   /** Filtered out: kept mounted (focus and typed text survive) but not shown. */
-  hidden?: boolean
-  draggable?: boolean
+  hidden: boolean
+  draggable: boolean
+  onRemove: (key: string) => void
 }) {
   const controls = useDragControls()
-  const hintId = `dup-${row.key}`
   return (
     <Reorder.Item
-      value={row}
+      value={rowKey}
       dragListener={false}
       dragControls={controls}
-      data-row={row.key}
+      data-row={rowKey}
       hidden={hidden}
+      // Motion moves a focused item with Space and arrows; with a filter the neighbours are
+      // hidden rows, so the row must stay where it is.
+      onKeyDown={(e) => {
+        if (!draggable && e.target === e.currentTarget && e.key !== 'Tab') e.preventDefault()
+      }}
       initial={{ opacity: 0, y: -6 }}
       animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0, scale: 0.97, transition: { duration: 0.15 } }}
       whileDrag={{ scale: 1.02, boxShadow: 'var(--fw-shadow-float)' }}
       className="relative flex scroll-mb-28 items-stretch gap-1 rounded-2xl border border-line bg-surface p-2"
     >
-      {draggable !== false && (
-        <button
-          type="button"
-          aria-label={`${t.editor.dragRow} ${index + 1}`}
-          className="flex w-11 shrink-0 cursor-grab touch-none items-center justify-center rounded-lg text-ink-3 hover:bg-surface-2 active:cursor-grabbing"
-          onPointerDown={(e) => controls.start(e)}
-        >
-          <IconGrip size={18} />
-        </button>
-      )}
-      <div className="grid min-w-0 flex-1 gap-2 sm:grid-cols-2">
-        <input
-          aria-label={`${t.editor.term} ${index + 1}`}
-          placeholder={t.editor.term}
-          lang={termLang}
-          enterKeyHint="next"
-          autoCapitalize="none"
-          autoCorrect="off"
-          value={row.term}
-          aria-describedby={duplicateOf ? hintId : undefined}
-          onChange={(e) => onChange({ term: e.target.value })}
-          onPaste={onPaste}
-          className={`${inputClass} border-transparent bg-surface-2 font-medium`}
-        />
-        <input
-          aria-label={`${t.editor.definition} ${index + 1}`}
-          placeholder={t.editor.definition}
-          lang={defLang}
-          enterKeyHint="next"
-          autoCapitalize="none"
-          autoCorrect="off"
-          value={row.definition}
-          onChange={(e) => onChange({ definition: e.target.value })}
-          onPaste={onPaste}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter' && onEnterLast) {
-              e.preventDefault()
-              onEnterLast()
-            }
-          }}
-          className={`${inputClass} border-transparent bg-surface-2`}
-        />
-        {duplicateOf && (
-          <p id={hintId} className="px-1 text-[0.875rem] text-sun-ink sm:col-span-2">
-            {duplicateOf}
-          </p>
-        )}
+      {/* Reorder.Item makes any focus inside it the group's tab stop, which re-renders the whole
+          group: moving between rows would re-measure every row. The row itself still takes it. */}
+      {/* biome-ignore lint/a11y/noStaticElementInteractions: only stops focus events bubbling */}
+      <div className="contents" onFocus={(e) => e.stopPropagation()}>
+        {/* The number is the row's place in the whole set, also while filtering: the duplicate
+            hint «№ 13» points to it. */}
+        <div className="flex w-11 shrink-0 flex-col items-center">
+          <span aria-hidden className="pt-1 text-[0.75rem] text-ink-3 tabular-nums">
+            {index + 1}
+          </span>
+          {draggable && (
+            <button
+              type="button"
+              aria-label={`${t.editor.dragRow} ${index + 1}`}
+              className="flex w-full flex-1 cursor-grab touch-none items-center justify-center rounded-lg text-ink-3 hover:bg-surface-2 active:cursor-grabbing"
+              onPointerDown={(e) => controls.start(e)}
+            >
+              <IconGrip size={18} />
+            </button>
+          )}
+        </div>
+        <RowFields rowKey={rowKey} />
+        <motion.div className="flex items-center">
+          <IconButton
+            size="sm"
+            label={`${t.editor.removeRow} ${index + 1}`}
+            onClick={() => onRemove(rowKey)}
+          >
+            <IconX size={18} />
+          </IconButton>
+        </motion.div>
       </div>
-      <motion.div className="flex items-center">
-        <IconButton size="sm" label={`${t.editor.removeRow} ${index + 1}`} onClick={onRemove}>
-          <IconX size={18} />
-        </IconButton>
-      </motion.div>
     </Reorder.Item>
   )
-}
+})

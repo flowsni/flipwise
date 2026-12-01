@@ -112,3 +112,21 @@ test('system back with unsaved changes opens the sheet instead of dropping them'
   await expect(page).toHaveURL(/#\/deck\/big$/)
   await expect(page.getByRole('dialog')).toBeHidden()
 })
+
+test('rows are numbered by their place in the set, also while filtering', async ({ page }) => {
+  const rows = page.locator('[data-row]')
+  await expect(rows.nth(12)).toContainText('13')
+  await page.getByRole('searchbox').fill('word number 249')
+  const shown = page.locator('[data-row]:not([hidden])')
+  await expect(shown).toHaveCount(1)
+  await expect(shown).toContainText('250')
+  await expect(shown.getByRole('button', { name: /Перетащить/ })).toHaveCount(0)
+})
+
+test('saving without a title marks the field invalid', async ({ page }) => {
+  const title = page.getByLabel('Название')
+  await title.fill('')
+  await page.getByRole('button', { name: 'Сохранить' }).click()
+  await expect(title).toHaveAttribute('aria-invalid', 'true')
+  await expect(title).toBeFocused()
+})

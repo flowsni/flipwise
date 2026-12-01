@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useBlocker, useNavigate, useParams } from 'react-router'
 import { NotFound } from '@/app/RouteError'
 import { useBack } from '@/app/useBack'
@@ -61,12 +61,17 @@ function EditorForm({ deck }: { deck?: Deck }) {
     return () => window.removeEventListener('beforeunload', h)
   }, [dirty])
 
-  const addRow = () => {
-    if (rows.full) return
+  const { add, full } = rows
+  const addRow = useCallback(() => {
+    if (full) return
     // A new row would be hidden by an active filter.
     setQuery('')
-    rows.add()
-  }
+    add()
+  }, [add, full])
+  const onPasteImport = useCallback(
+    (text: string, rowKey?: string) => setImportState({ open: true, text, rowKey }),
+    [],
+  )
 
   const importRows = (cards: ParsedCard[], replaceKey?: string) => {
     setQuery('')
@@ -75,16 +80,19 @@ function EditorForm({ deck }: { deck?: Deck }) {
   }
 
   // Enter must never submit the form (it would save and close the editor mid-typing):
-  // it moves to the next visible field instead. The last definition adds a row itself.
+  // it moves to the next visible field instead. The last definition adds a row itself, and
+  // the description (a textarea) keeps Enter for a line break.
   const onEnter = (e: React.KeyboardEvent<HTMLFormElement>) => {
     const el = e.target
     // Only the editor's own fields: the import sheet sits inside the form too.
     if (e.key !== 'Enter' || e.defaultPrevented || !(el instanceof HTMLInputElement)) return
     if (el.type !== 'text' || !el.closest('main')) return
     e.preventDefault()
-    const fields = [...e.currentTarget.querySelectorAll<HTMLInputElement>('main input')].filter(
-      (f) => f.type === 'text' && !f.closest('[hidden]'),
-    )
+    const fields = [
+      ...e.currentTarget.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>(
+        'main input, main textarea',
+      ),
+    ].filter((f) => (f.type === 'text' || f.type === 'textarea') && !f.closest('[hidden]'))
     fields[fields.indexOf(el) + 1]?.focus()
   }
 
@@ -144,12 +152,19 @@ function EditorForm({ deck }: { deck?: Deck }) {
           </p>
         }
         right={
-          <Button type="submit" variant="primary" size="sm" disabled={saving || !rows.loaded}>
+          <Button
+            type="submit"
+            variant="primary"
+            size="sm"
+            className="mr-1"
+            disabled={saving || !rows.loaded}
+          >
             {deck ? t.editor.save : t.editor.create}
           </Button>
         }
       />
-      <main className="mx-auto max-w-3xl px-4 pt-2 pb-8 sm:px-6">
+      {/* pb: room for the last row above the sticky «Добавить карточку» bar. */}
+      <main className="mx-auto max-w-3xl px-4 pt-2 pb-28 sm:px-6">
         <DeckMetaFields meta={meta} onChange={setMeta} titleRef={titleRef} autoFocusTitle={!deck} />
 
         <SectionHeader
@@ -179,7 +194,7 @@ function EditorForm({ deck }: { deck?: Deck }) {
           onRemove={rows.remove}
           onReorder={rows.reorder}
           onAdd={addRow}
-          onPasteImport={(text, rowKey) => setImportState({ open: true, text, rowKey })}
+          onPasteImport={onPasteImport}
         />
       </main>
 

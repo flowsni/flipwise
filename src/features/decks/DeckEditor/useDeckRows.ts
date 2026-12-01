@@ -1,4 +1,4 @@
-import { useEffect, useReducer, useRef } from 'react'
+import { useEffect, useMemo, useReducer, useRef } from 'react'
 import { type Deck, getDeckCards } from '@/db'
 import { MAX_CARDS, newId, oneLine, type ParsedCard } from '@/lib'
 
@@ -27,7 +27,7 @@ type Action =
   | { type: 'added'; row: Row }
   | { type: 'removed'; key: string; fallback: Row }
   | { type: 'imported'; incoming: Row[]; replaceKey?: string }
-  | { type: 'reordered'; rows: Row[] }
+  | { type: 'reordered'; keys: string[] }
 
 function reducer(s: State, a: Action): State {
   switch (a.type) {
@@ -40,6 +40,7 @@ function reducer(s: State, a: Action): State {
         dirty: true,
       }
     case 'added':
+      if (s.rows.length >= MAX_CARDS) return s
       return { ...s, rows: [...s.rows, a.row], dirty: true }
     case 'removed':
       return {
@@ -52,8 +53,13 @@ function reducer(s: State, a: Action): State {
       const kept = s.rows.filter((r) => r.key !== a.replaceKey && isFilled(r))
       return { ...s, rows: [...kept, ...a.incoming], dirty: true }
     }
-    case 'reordered':
-      return { ...s, rows: a.rows, dirty: true }
+    case 'reordered': {
+      const byKey = new Map(s.rows.map((r) => [r.key, r]))
+      const moved = new Set(a.keys)
+      // A row added after the drag started is not in `keys`: keep it rather than lose it.
+      const rest = s.rows.filter((r) => !moved.has(r.key))
+      return { ...s, rows: [...a.keys.flatMap((k) => byKey.get(k) ?? []), ...rest], dirty: true }
+    }
   }
 }
 
@@ -99,6 +105,27 @@ export function useDeckRows(deck?: Deck) {
     focusKey.current = null
   })
 
+  // Stable across renders, so a keystroke re-renders only the row being edited.
+  const actions = useMemo(
+    () => ({
+      update: (key: string, patch: Partial<Row>) => dispatch({ type: 'updated', key, patch }),
+      add: () => {
+        const row = emptyRow()
+        focusKey.current = row.key
+        dispatch({ type: 'added', row })
+      },
+      remove: (key: string) => dispatch({ type: 'removed', key, fallback: emptyRow() }),
+      importCards: (cards: ParsedCard[], replaceKey?: string) =>
+        dispatch({
+          type: 'imported',
+          incoming: cards.map((c) => ({ key: newId(), term: c.term, definition: c.definition })),
+          replaceKey,
+        }),
+      reorder: (keys: string[]) => dispatch({ type: 'reordered', keys }),
+    }),
+    [],
+  )
+
   const { rows } = state
   return {
     rows,
@@ -106,20 +133,6 @@ export function useDeckRows(deck?: Deck) {
     dirty: state.dirty,
     filled: rows.filter(isFilled).length,
     full: rows.length >= MAX_CARDS,
-    update: (key: string, patch: Partial<Row>) => dispatch({ type: 'updated', key, patch }),
-    add: () => {
-      if (rows.length >= MAX_CARDS) return
-      const row = emptyRow()
-      focusKey.current = row.key
-      dispatch({ type: 'added', row })
-    },
-    remove: (key: string) => dispatch({ type: 'removed', key, fallback: emptyRow() }),
-    importCards: (cards: ParsedCard[], replaceKey?: string) =>
-      dispatch({
-        type: 'imported',
-        incoming: cards.map((c) => ({ key: newId(), term: c.term, definition: c.definition })),
-        replaceKey,
-      }),
-    reorder: (next: Row[]) => dispatch({ type: 'reordered', rows: next }),
+    ...actions,
   }
 }

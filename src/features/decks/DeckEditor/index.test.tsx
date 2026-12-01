@@ -224,13 +224,14 @@ describe('Enter key', () => {
     expect(await getDeckCards(deckId)).toHaveLength(WORDS.length)
   })
 
-  it('title → description → first term', async () => {
+  it('title → description, where Enter is a line break', async () => {
     await renderEditor()
     const title = screen.getByLabelText(t.editor.title)
     fireEvent.keyDown(title, { key: 'Enter' })
-    expect(document.activeElement).toBe(screen.getByLabelText(t.editor.description))
-    fireEvent.keyDown(document.activeElement!, { key: 'Enter' })
-    expect(document.activeElement).toBe(screen.getByLabelText(`${t.editor.term} 1`))
+    const description = screen.getByLabelText(t.editor.description)
+    expect(document.activeElement).toBe(description)
+    expect(fireEvent.keyDown(description, { key: 'Enter' })).toBe(true)
+    expect(document.activeElement).toBe(description)
   })
 })
 

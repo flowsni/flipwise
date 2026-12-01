@@ -4,3 +4,6 @@
  * Bigger decks that already exist, or come back from a backup, are left as they are.
  */
 export const MAX_CARDS = 250
+
+/** Longest deck title the editor takes; longer ones already stored are kept. */
+export const MAX_TITLE = 80
