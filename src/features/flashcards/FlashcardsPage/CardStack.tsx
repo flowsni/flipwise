@@ -66,7 +66,8 @@ export function CardStack({
         <AnimatePresence initial={false}>
           {current && sides && (
             <motion.div
-              key={`${current.id}-${round}-${index}`}
+              // A new view (words ↔ sentences) remounts the card: a flipped one would show the answer.
+              key={`${current.id}-${round}-${index}-${!!sides.front.sentence}`}
               className="absolute inset-0"
               initial={enterFrom ? false : { scale: 0.94, y: 16 }}
               animate={{ scale: 1, y: 0 }}

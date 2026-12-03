@@ -195,7 +195,8 @@ export const ru = {
     sentences: 'Предложения',
     sentenceFront: 'Перевод',
     sentenceBack: 'Оригинал',
-    sentencesPartial: (n: number, total: number) => `Предложения есть у ${n} из ${total}`,
+    sentencesPartial: (n: number, total: number) =>
+      `Предложения есть у ${n} из ${total}, остальные — словами`,
     monolingual: 'В одноязычном наборе у примеров пояснения, а не перевод',
     noSentencesTitle: 'Предложений пока нет',
     noSentences:

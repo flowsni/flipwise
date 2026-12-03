@@ -1,14 +1,13 @@
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react'
 import { type Card, db, setFlash, updateProgress } from '@/db'
 import type { SwipeDir } from '@/features/flashcards/SwipeCard'
-import { type FlashContent, pickSentences } from '@/features/flashcards/sentences'
+import { pickSentences } from '@/features/flashcards/sentences'
 import { t } from '@/i18n/ru'
 import { shuffle } from '@/lib'
 import {
   createSession,
   flashSessionReducer,
   type RoundSnapshot,
-  showable,
   sortByPosition,
 } from './flashSession'
 
@@ -21,23 +20,21 @@ export function useFlashSession({
   deckId,
   cardsById,
   ids,
-  content,
   shuffled,
   saved,
 }: {
   deckId: string
   cardsById: Map<string, Card>
   ids: string[]
-  content: FlashContent
   shuffled: boolean
   /** An unfinished round to continue instead of starting a new one. */
   saved?: RoundSnapshot
 }) {
-  const pickFor = (list: string[], c: FlashContent) =>
-    c === 'sentences' ? pickSentences(list, cardsById) : new Map<string, number>()
+  // Picked for every round, so switching to sentences mid-round shows them without a restart.
+  const pickFor = (list: string[]) => pickSentences(list, cardsById)
   const order = (list: string[]) => (shuffled ? shuffle(list) : list)
   const [session, dispatch] = useReducer(flashSessionReducer, undefined, () => {
-    if (!saved) return createSession(order(ids), pickFor(ids, content))
+    if (!saved) return createSession(order(ids), pickFor(ids))
     const { queue, index, history, picked } = saved
     return { ...createSession(queue, picked), index, history }
   })
@@ -56,11 +53,10 @@ export function useFlashSession({
 
   const done = index >= queue.length
   const currentId = queue[index]
-  const currentCard = currentId ? cardsById.get(currentId) : undefined
-  const current = showable(currentCard, content) ? currentCard : undefined
+  const current = currentId ? cardsById.get(currentId) : undefined
   const next = queue[index + 1] ? cardsById.get(queue[index + 1]!) : undefined
 
-  // Skip cards deleted mid-session, or whose examples were deleted in sentence mode.
+  // Skip cards deleted mid-session.
   const skip = !done && !!currentId && !current
   // biome-ignore lint/correctness/useExhaustiveDependencies: re-run per card, even when several are skipped in a row
   useEffect(() => {
@@ -98,8 +94,8 @@ export function useFlashSession({
     }
   }, [deckId])
 
-  const restart = (list: string[], c: FlashContent = content) =>
-    dispatch({ type: 'restarted', queue: order(list), picked: pickFor(list, c) })
+  const restart = (list: string[]) =>
+    dispatch({ type: 'restarted', queue: order(list), picked: pickFor(list) })
 
   const restore = ({ queue, index, history, picked }: RoundSnapshot) =>
     dispatch({ type: 'restored', before: { queue, index, history, picked } })

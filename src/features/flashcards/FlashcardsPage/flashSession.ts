@@ -2,7 +2,6 @@ import type { Card, FlashStatus } from '@/db'
 import type { SwipeDir } from '@/features/flashcards/SwipeCard'
 import type { FlashContent } from '@/features/flashcards/sentences'
 import type { StudyScope } from '@/features/study/scope'
-import { hasExamples } from '@/lib'
 
 export interface HistoryEntry {
   cardId: string
@@ -81,10 +80,6 @@ export function flashSessionReducer(s: FlashSession, action: FlashAction): Flash
       return { ...s, ...action.before, round: s.round + 1, enterFrom: undefined }
   }
 }
-
-/** Words show any card; sentences need one that still has examples. */
-export const showable = (card: Card | undefined, content: FlashContent): card is Card =>
-  !!card && (content === 'words' || hasExamples(card))
 
 /** Whether a saved round still has a card to show: deleted ones are skipped on resume. */
 export const flashResumable = (s: Partial<SavedFlash>, canShow: (id: string) => boolean) =>

@@ -141,7 +141,7 @@ describe('FlashcardsPage resume', () => {
     setSetting('flash.content', 'words')
     open(deckId)
     await screen.findByRole('button', { name: cardLabel('Лают две собаки') })
-    expect(screen.getByText(t.study.progress(2, 2))).toBeTruthy()
+    expect(screen.getByText(t.study.progress(2, 3))).toBeTruthy()
     expect(getSetting('flash.content', 'none')).toBe('words')
   })
 
@@ -198,14 +198,15 @@ describe('FlashcardsPage resume after changes', () => {
     expect(screen.getByText(t.study.progress(2, 3))).toBeTruthy()
   })
 
-  it('starts over when the sentences of every remaining card are gone', async () => {
+  it('keeps the round when every sentence is gone, and continues it in words', async () => {
     setSetting('flash.content', 'sentences')
     const deckId = await leaveMidRound({ examples: sentences }, 'Лают две собаки')
     await db.cards.where({ deckId }).modify((c) => {
       delete c.examples
     })
     open(deckId)
-    await screen.findByText(t.flash.noSentencesTitle)
-    await waitFor(async () => expect(await savedRound(deckId)).toBeUndefined())
+    fireEvent.click(await screen.findByRole('button', { name: t.flash.toWords }))
+    await screen.findByRole('button', { name: cardLabel('two') })
+    expect(screen.getByText(t.study.progress(2, 3))).toBeTruthy()
   })
 })

@@ -22,13 +22,7 @@ import { CardStack, useCardHandle } from './CardStack'
 import { ContentSwitch } from './ContentSwitch'
 import { FlashControls } from './FlashControls'
 import { FlashMenu } from './FlashMenu'
-import {
-  flashResumable,
-  flashUnfinished,
-  roundResults,
-  type SavedFlash,
-  showable,
-} from './flashSession'
+import { flashResumable, flashUnfinished, roundResults, type SavedFlash } from './flashSession'
 import { NoSentences } from './NoSentences'
 import { ScopeChip, ScopeSheet } from './ScopeSheet'
 import { Summary } from './Summary'
@@ -96,26 +90,23 @@ function Flashcards({
   const [contentSetting, setContentSetting] = useSetting<FlashContent>('flash.content', 'words')
   const [chosen, setChosen] = useState(saved?.content ?? contentSetting)
   const content: FlashContent = !mono && chosen === 'sentences' ? 'sentences' : 'words'
-  // Filter before sampling, so a session of 10 holds 10 cards that do have sentences.
-  const withSentences = useMemo(() => cards.filter(hasExamples), [cards])
-  const poolOf = (c: FlashContent) => (c === 'sentences' ? withSentences : cards)
-  const pool = poolOf(content)
-  const counts = useMemo(() => scopeCounts(pool, progress), [pool, progress])
+  // Words and sentences are two views of one round: a card without sentences shows its word.
+  const counts = useMemo(() => scopeCounts(cards, progress), [cards, progress])
   const { scope: remembered, setScope, limit, setLimit } = useStudyScope()
   // A resumed or restored round brings its own scope: like "?scope=", it wins over the remembered one.
   const [roundScope, setRoundScope] = useState(saved?.selection.scope)
   const scope = roundScope ?? remembered
   const [selection, setSelection] = useState(
-    () => saved?.selection ?? select(pool, progress, { scope, limit }),
+    () => saved?.selection ?? select(cards, progress, { scope, limit }),
   )
   const [scopeOpen, setScopeOpen] = useState(false)
   const [examplesFor, setExamplesFor] = useState<Card | null>(null)
   const [bulkOpen, setBulkOpen] = useState(false)
   const card = useCardHandle()
-  // A resumed selection may hold cards deleted since, or left without sentences. Derived on every
-  // render: the first frame after coming back shows cached cards.
-  const ids = selection.ids.filter((id) => showable(cardsById.get(id), content))
-  const flash = useFlashSession({ deckId, cardsById, ids, content, shuffled, saved })
+  // A resumed selection may hold cards deleted since. Derived on every render: the first frame
+  // after coming back shows cached cards.
+  const ids = selection.ids.filter((id) => cardsById.has(id))
+  const flash = useFlashSession({ deckId, cardsById, ids, shuffled, saved })
   const { queue, index, history, picked, current, done } = flash
 
   useEffect(() => {
@@ -137,10 +128,17 @@ function Flashcards({
   const undo = () => {
     if (!card.ref.current?.leaving()) flash.undo()
   }
-  useFlashKeys({ deckId, currentId: flash.currentId, done, undo, card: card.ref })
-
-  // In words mode a card can only be missing, and then the round ends in the summary.
-  const empty = !(content === 'sentences' ? ids : selection.ids).length
+  // Counted over the round, not the deck: a small scope or session size may have none.
+  const withSentences = queue.filter((id) => hasExamples(cardsById.get(id))).length
+  const empty = content === 'sentences' && !done && !withSentences
+  // The empty state hides the round: its keys must not undo or star a card nobody sees.
+  useFlashKeys({
+    deckId,
+    currentId: empty ? undefined : flash.currentId,
+    done: done || empty,
+    undo: empty ? () => {} : undo,
+    card: card.ref,
+  })
 
   // The remembered scope can be empty (e.g. «Избранные» without stars): say we show all cards.
   // biome-ignore lint/correctness/useExhaustiveDependencies: only for the first selection
@@ -155,7 +153,7 @@ function Flashcards({
       setRoundScope(undefined)
     }
     setLimit(options.limit)
-    const next = select(pool, progress, options)
+    const next = select(cards, progress, options)
     setSelection(next)
     flash.restart(next.ids)
   }
@@ -163,19 +161,11 @@ function Flashcards({
   const changeContent = (c: FlashContent) => {
     setChosen(c)
     setContentSetting(c)
-    const next = select(poolOf(c), progress, { scope, limit })
-    if (next.ids.length && next.scope !== scope) toast.show({ message: t.scope.fallback })
-    setSelection(next)
-    flash.restart(next.ids, c)
   }
 
-  // Examples generated from the empty state: start the sentence round once the sheet closes.
-  const sentencesArrived = empty && content === 'sentences' && !bulkOpen && withSentences.length > 0
-  // biome-ignore lint/correctness/useExhaustiveDependencies: only when examples arrive
-  useEffect(() => {
-    if (sentencesArrived) changeContent('sentences')
-  }, [sentencesArrived])
-
+  const sides = current && sidesOf(current, { deck, content, picked, front })
+  // A card without sentences shows its word: it gets the word-mode menu and «Примеры».
+  const shownContent: FlashContent = sides?.front.sentence ? 'sentences' : 'words'
   const { known, learning } = roundResults(history, queue)
   const contentSwitch = <ContentSwitch value={content} onChange={changeContent} mono={mono} />
 
@@ -187,7 +177,7 @@ function Flashcards({
         label={done ? undefined : t.study.progress(Math.min(index + 1, queue.length), queue.length)}
         menu={
           <FlashMenu
-            content={content}
+            content={shownContent}
             shuffled={shuffled}
             onShuffle={() => {
               setShuffled(!shuffled)
@@ -232,22 +222,24 @@ function Flashcards({
             count={ids.length}
             onClick={() => setScopeOpen(true)}
           />
-          {content === 'sentences' && pool.length < cards.length && (
+          {content === 'sentences' && withSentences < queue.length && (
             <p className="-mt-1 mb-3 text-center text-[0.8125rem] text-ink-3">
-              {t.flash.sentencesPartial(pool.length, cards.length)}
+              {t.flash.sentencesPartial(withSentences, queue.length)}
             </p>
           )}
           <CardStack
             current={current}
             next={flash.next}
-            sides={current && sidesOf(current, { deck, content, picked, front })}
+            sides={sides}
             starred={!!current && !!progress.get(current.id)?.starred}
             round={flash.round}
             index={index}
             enterFrom={flash.enterFrom}
             attach={card.attach}
             onSwiped={flash.swipe}
-            onExamples={current && content === 'words' ? () => setExamplesFor(current) : undefined}
+            onExamples={
+              current && !sides?.front.sentence ? () => setExamplesFor(current) : undefined
+            }
             onStar={() => current && toggleStar(current.id, deckId)}
           />
           <FlashControls

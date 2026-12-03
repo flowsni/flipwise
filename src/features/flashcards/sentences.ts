@@ -5,10 +5,7 @@ import type { CardSide } from './SwipeCard'
 
 export type FlashContent = 'words' | 'sentences'
 
-/**
- * One random example per card for a round. Cards without examples are left out, so callers
- * pass cards that were already filtered with `hasExamples`.
- */
+/** One random example per card for a round; cards without examples get no entry. */
 export function pickSentences(
   cardIds: readonly string[],
   cardsById: ReadonlyMap<string, Pick<Card, 'examples'>>,
