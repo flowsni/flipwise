@@ -40,6 +40,7 @@ export function DeckPage() {
   const [importOpen, setImportOpen] = useState(false)
   const [examplesFor, setExamplesFor] = useState<Card | null>(null)
   const [bulkOpen, setBulkOpen] = useState(false)
+  const flashSession = useSessionProgress(deckId, 'flashcards')
   const learnSession = useSessionProgress(deckId, 'learn')
   const testSession = useSessionProgress(deckId, 'test')
   const hard = useHardCards(deckId)
@@ -50,6 +51,7 @@ export function DeckPage() {
     !!cards &&
     !!progress &&
     hard !== undefined &&
+    flashSession !== undefined &&
     learnSession !== undefined &&
     testSession !== undefined
   const highlight = useCardHighlight(cards, ready)
@@ -93,6 +95,7 @@ export function DeckPage() {
         <ModeTiles
           deckId={deck.id}
           cardCount={cards.length}
+          flashSession={flashSession}
           learnSession={learnSession}
           testSession={testSession}
         />

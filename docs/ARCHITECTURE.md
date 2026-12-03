@@ -12,7 +12,7 @@ PWA с карточками: всё работает в браузере, сво
 | `lib`                 | чистые хелперы: сравнение ответов, импорт, бэкап, поиск, настройки         | `app`, `db`, features, `i18n`                            |
 | `i18n`                | строки UI (`ru.ts`) и склонения                                            | `app`, `design`, features, `lib`                         |
 | `features/decks`      | главная, страница и редактор колоды, импорт                                | `app`, `flashcards`, `hard`, `search`                    |
-| `features/flashcards` | карточки со свайпом, режим предложений                                     | `app`                                                    |
+| `features/flashcards` | карточки со свайпом, режим предложений                                     | `app`, `study`                                           |
 | `features/learn`      | раунды Learn и их движок                                                   | `app`, `study`                                           |
 | `features/test`       | тест, генератор и проверка                                                 | `app`, `study`                                           |
 | `features/study`      | общее для трёх режимов                                                     | `decks`, `flashcards`, `learn`, `test`                   |
@@ -43,15 +43,17 @@ flowchart LR
 | --------------------------------------------------------------------- | -------------------- | -------- | --------------- |
 | `useStudyRoute` (загрузка, 404, минимум карточек)                     | да, от 1             | да, от 2 | да, от 2        |
 | `scope.ts` (все / незнакомые / избранные / трудные, размер)           | да                   | да       | да, без размера |
-| `useStudySession` (сохранённая сессия)                                | нет                  | да       | да              |
+| `useSavedSession` (сохранённая сессия)                                | да, напрямую         | да, [1]  | да, [1]         |
 | `StudyShell`                                                          | нет, свой `StudyBar` | да       | да              |
 | `useRestartUndo` (`useSavedSession.ts`: «Отменить» после перезапуска) | да                   | да       | да              |
 
-Раунд Flashcards живёт в памяти (`flashcards/FlashcardsPage/flashSession.ts`, `useFlashSession.ts`), в базу из раунда пишется `progress.flash`. Сессии Learn и Test лежат в `sessions` с id `${deckId}:${mode}` (`db/sessions.ts`). `study/sessionProgress.ts` решает по правилам движков, показывать ли «Продолжить» на странице колоды.
+[1] Learn и Test берут его через `useStudySession`: у Flashcards состояние держит свой редьюсер.
+
+Сессии всех трёх режимов лежат в `sessions` с id `${deckId}:${mode}` (`db/sessions.ts`). Flashcards сохраняет раунд эффектом на странице, пока выполняется `flashUnfinished` (`flashcards/FlashcardsPage/flashSession.ts`): был свайп и итога ещё нет, иначе запись удаляется. Не `index > 0`, потому что удалённые карточки пропускаются без свайпа. Вместе с раундом хранятся `content` и выбор карточек: при продолжении они важнее настроек. «Слова» и «Предложения» — два вида одного раунда: переключение меняет только то, что на карточке, а карточка без примеров в режиме предложений показывает слово. Раунд, в котором не осталось ни одной существующей карточки, не продолжается и не предлагается на плитке (`flashResumable`). Удалённые карточки отфильтровываются из выбора на каждом рендере, а не при загрузке: первый кадр после возврата показывает карточки из кэша. «Отменить» после перезапуска пишет сессию сама, потому что тост переживает экран. `progress.flash` пишется на каждый свайп, как и раньше. `study/sessionProgress.ts` решает по правилам движков, показывать ли «Продолжить» на странице колоды.
 
 ### Пример: открыл колоду и начал учить
 
-1. `/deck/:id` → `decks/DeckPage` ждёт колоду, карточки, прогресс, трудные слова и обе сессии, потом рисует всё сразу.
+1. `/deck/:id` → `decks/DeckPage` ждёт колоду, карточки, прогресс, трудные слова и три сессии, потом рисует всё сразу.
 2. Плитка Learn (`decks/DeckPage/ModeTiles.tsx`) ведёт на `/deck/:id/learn`; чанк грузится лениво (`app/router.tsx`).
 3. `useStudyRoute({ minCards: MIN_CARDS })` (2, `study/cards.ts`) отдаёт `loading`, `missing` или `ready`.
 4. `useStudySession` → `useSavedSession` читает сессию. С `?fresh=1` старая сбрасывается и предлагается «Отменить».
@@ -92,9 +94,9 @@ flowchart LR
 ## Где странно
 
 - Цикл импортов: `app/SettingsContext.tsx` → `settings/SettingsSheet` → `AiSection.tsx` → `useKeyCheck.ts` → `ai/AiErrorBox.tsx` → `app/SettingsContext.tsx`.
-- Папки зависят друг от друга: `app` ↔ features (`useBack`, `RouteError`, `SettingsContext`, `theme`), `study` ↔ `learn`/`test` (обратная сторона — `study/sessionProgress.ts`), `i18n` ↔ `lib` (`i18n/ru.ts`, `lib/languages.ts`).
+- Папки зависят друг от друга: `app` ↔ features (`useBack`, `RouteError`, `SettingsContext`, `theme`), `study` ↔ `flashcards`/`learn`/`test` (обратная сторона — `study/sessionProgress.ts`), `i18n` ↔ `lib` (`i18n/ru.ts`, `lib/languages.ts`).
 - Таблицы читаются мимо `db/hooks.ts`: `study/useSessionProgress.ts`, `flashcards/FlashcardsPage/useFlashSession.ts`, `search/SearchPage.tsx`, `ai/ExamplesSheet.tsx`. `lib/backupImport.ts` сам пишет в базу.
-- Файлы компонентов длиннее ~200 строк: `flashcards/SwipeCard.tsx` (268), `learn/LearnPage.tsx` (205), `ai/ExamplesSheet.tsx` (236), `decks/ImportSheet.tsx` (232), `flashcards/FlashcardsPage/index.tsx` (223), `decks/DeckEditor/index.tsx` (228), `learn/QuestionView/index.tsx` (210), `ai/BulkExamplesSheet.tsx` (209).
+- Файлы компонентов длиннее ~200 строк: `flashcards/SwipeCard.tsx` (268), `learn/LearnPage.tsx` (205), `ai/ExamplesSheet.tsx` (236), `decks/ImportSheet.tsx` (232), `flashcards/FlashcardsPage/index.tsx` (263), `decks/DeckEditor/index.tsx` (228), `learn/QuestionView/index.tsx` (210), `ai/BulkExamplesSheet.tsx` (209).
 - Тест длиннее ~300 строк: `decks/DeckEditor/index.test.tsx` (312).
 - Минимум карточек задан числом `2` вместо `MIN_CARDS`: `decks/DeckPage/ModeTiles.tsx`, `hard/HardStudyButtons.tsx`.
 - Русский текст вне `i18n/ru.ts`: название и описание демо-колоды (`db/seed.ts`).

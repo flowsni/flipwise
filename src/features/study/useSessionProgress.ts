@@ -2,7 +2,7 @@ import { db, type StudyMode, sessionId, useCachedLiveQuery } from '@/db'
 import { type SessionProgress, sessionProgress } from './sessionProgress'
 
 /**
- * Resumable Learn/Test session of a deck: `undefined` while loading, `null` when there is none
+ * Resumable session of a deck's study mode: `undefined` while loading, `null` when there is none
  * (or the study page would not resume it), otherwise its progress.
  */
 export function useSessionProgress(

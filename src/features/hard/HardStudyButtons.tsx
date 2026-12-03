@@ -6,7 +6,7 @@ import { t } from '@/i18n/ru'
 export function HardStudyButtons({ deckId, cardCount }: { deckId: string; cardCount?: number }) {
   return (
     <div className="mb-3 flex flex-wrap gap-2">
-      <Pill to={`/deck/${deckId}/flashcards?scope=hard`} tone="coral" icon={<IconCards />}>
+      <Pill to={`/deck/${deckId}/flashcards?fresh=1&scope=hard`} tone="coral" icon={<IconCards />}>
         {t.deck.flashcards}
       </Pill>
       {(cardCount === undefined || cardCount >= 2) && (

@@ -56,7 +56,7 @@ export interface Progress {
   starred?: boolean
 }
 
-export type StudyMode = 'learn' | 'test'
+export type StudyMode = 'learn' | 'test' | 'flashcards'
 
 export interface StudySession {
   /** `${deckId}:${mode}` — one active session per deck and mode. */

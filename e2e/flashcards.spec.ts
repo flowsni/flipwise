@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { openApp } from './helpers'
+import { openApp, seedDeck } from './helpers'
 
 test('flashcards advance by button, keyboard and drag, and can be undone', async ({ page }) => {
   await openApp(page)
@@ -50,4 +50,45 @@ test('flashcards advance by button, keyboard and drag, and can be undone', async
   await expect(second).toBeVisible()
   await page.keyboard.press('ArrowRight')
   await expect(page.getByRole('heading', { name: 'Отличная работа!' })).toBeVisible()
+})
+
+test('flashcards continue from the same card, or start over', async ({ page }) => {
+  await openApp(page)
+  await seedDeck(page, 'resume', 5)
+  await page.locator('main a[href="#/deck/resume"]').click()
+  // A seeded deck has hard words, so there is a second «Карточки» link: take the tile.
+  await page.getByRole('link', { name: /^Карточки Листайте/ }).click()
+
+  const card = (n: number) =>
+    page.getByRole('button', { name: `Перевернуть карточку. word number ${n}`, exact: true })
+  for (const n of [0, 1]) {
+    await expect(card(n)).toBeVisible()
+    await page.getByRole('button', { name: 'Знаю', exact: true }).click()
+    await expect(page.getByRole('progressbar', { name: `${n + 2} из 5` })).toBeVisible()
+  }
+
+  await page.getByRole('button', { name: 'Закрыть', exact: true }).click()
+  await expect(page.getByText('Карточка 3 из 5')).toBeVisible()
+  await page.getByRole('link', { name: 'Продолжить' }).click()
+  await expect(card(2)).toBeVisible()
+  await expect(page.getByRole('progressbar', { name: '3 из 5' })).toBeVisible()
+
+  // A reload on the study screen continues too.
+  await page.reload()
+  await expect(card(2)).toBeVisible()
+
+  await page.goBack()
+  await page.getByRole('link', { name: 'Начать карточки заново' }).click()
+  await expect(card(0)).toBeVisible()
+  await expect(page.getByRole('progressbar', { name: '1 из 5' })).toBeVisible()
+  await expect(page.getByText('Начали заново')).toBeVisible()
+  await page.getByRole('button', { name: 'Отменить', exact: true }).click()
+  await expect(card(2)).toBeVisible()
+})
+
+test('an empty deck says why Flashcards are unavailable', async ({ page }) => {
+  await openApp(page)
+  await seedDeck(page, 'empty', 0)
+  await page.locator('main a[href="#/deck/empty"]').click()
+  await expect(page.getByText('Сначала добавьте карточки')).toBeVisible()
 })
