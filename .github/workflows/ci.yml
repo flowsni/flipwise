@@ -38,7 +38,7 @@ jobs:
       id-token: write
     environment:
       name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+      url: ${{ steps.deployment.outputs.page_url || steps.deployment-retry.outputs.page_url }}
     concurrency:
       group: pages
       cancel-in-progress: false
@@ -57,4 +57,11 @@ jobs:
         with:
           path: dist
       - id: deployment
+        continue-on-error: true
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
+      # shortcut: deploy-pages lists artifacts once and the listing can miss a just-finalized upload (actions/deploy-pages#458), so one delayed retry; drop it when deploy-pages retries the lookup itself
+      - if: steps.deployment.outcome == 'failure'
+        run: sleep 15
+      - id: deployment-retry
+        if: steps.deployment.outcome == 'failure'
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
