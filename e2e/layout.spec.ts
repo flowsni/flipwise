@@ -152,7 +152,7 @@ test('touching the flying card does not freeze it', async ({ page }) => {
   await expect(page.getByText('3 из 5', { exact: true })).toBeVisible()
 })
 
-test('Test: Enter moves to the next text field, on the last one it closes the keyboard', async ({
+test('Test: Enter in a written answer moves to the next question and keeps the field focused', async ({
   page,
 }) => {
   await openApp(page)
@@ -161,16 +161,32 @@ test('Test: Enter moves to the next text field, on the last one it closes the ke
   await page.getByLabel('Выбор из вариантов').uncheck()
   await page.getByLabel('Верно / неверно').uncheck()
   await page.getByRole('button', { name: 'Начать', exact: true }).click()
-  const fields = page.locator('input[type="text"], input:not([type])')
-  await fields.first().waitFor()
-  expect(await fields.first().getAttribute('enterkeyhint')).toBe('next')
-  expect(await fields.last().getAttribute('enterkeyhint')).toBe('done')
-  await fields.first().focus()
+  const field = page.getByRole('textbox')
+  const group = (i: number) => page.getByRole('group', { name: `Вопрос ${i} из 12`, exact: true })
+  await expect(field).toBeFocused()
+  await expect(field).toHaveAttribute('enterkeyhint', 'next')
+  // The same node all the way: a remounted field would close the iOS keyboard even if refocused.
+  await field.evaluate((el) => {
+    el.dataset.e2e = 'kept'
+    el.addEventListener('blur', () => {
+      el.dataset.e2e = 'blurred'
+    })
+  })
+  await field.fill('ответ')
   await page.keyboard.press('Enter')
-  await expect(fields.nth(1)).toBeFocused()
-  await fields.last().focus()
+  await expect(group(2)).toBeVisible()
+  await expect(field).toBeFocused()
+  await expect(field).toHaveValue('')
+  for (let i = 2; i < 12; i++) {
+    await expect(group(i)).toBeVisible()
+    await page.keyboard.press('Enter')
+  }
+  await expect(group(12)).toBeVisible()
+  await expect(field).toBeFocused()
+  await expect(field).toHaveAttribute('enterkeyhint', 'done')
+  await expect(field).toHaveAttribute('data-e2e', 'kept')
   await page.keyboard.press('Enter')
-  await expect(fields.last()).not.toBeFocused()
+  await expect(page.getByRole('dialog', { name: 'Без ответа: 11' })).toBeVisible()
   await expect(page).toHaveURL(/\/test/) // Enter did not submit the whole test
 })
 

@@ -60,7 +60,8 @@ test('search → card keeps the page at the found card', async ({ page }) => {
   await page.locator('a[href*="card=big250"]').first().click()
   const top = () =>
     page.evaluate(() => {
-      const el = document.querySelector('[data-card="big250"]')
+      // The search page has a row with the same data-card while it leaves.
+      const el = document.querySelector('#deck-cards [data-card="big250"]')
       return el ? Math.round(el.getBoundingClientRect().top) : null
     })
   const height = page.viewportSize()?.height ?? 0

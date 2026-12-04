@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import type { LearnCard } from '@/features/study/cards'
 import { seededRng } from '@/lib'
-import { defaultQuestionCount, generateTest, gradeTest, type TestQuestion } from './testGenerator'
+import {
+  defaultQuestionCount,
+  generateTest,
+  gradeTest,
+  nextUnanswered,
+  type TestQuestion,
+} from './testGenerator'
 
 const cards: LearnCard[] = Array.from({ length: 8 }, (_, i) => ({
   id: `c${i}`,
@@ -141,5 +147,28 @@ describe('retaking mistakes', () => {
     expect(qs).toHaveLength(1)
     expect(qs[0]!.cardId).toBe('c3')
     expect(qs[0]!.options).toHaveLength(4)
+  })
+})
+
+describe('nextUnanswered', () => {
+  const qs: TestQuestion[] = [
+    { id: 'a', cardId: 'a', type: 'choice', prompt: 'a', answer: '', options: ['', 'x'] },
+    { id: 'b', cardId: 'b', type: 'written', prompt: 'b', answer: 'b' },
+    { id: 'c', cardId: 'c', type: 'truefalse', prompt: 'c', answer: 'c', shown: 'c', isTrue: true },
+  ]
+
+  it('returns the next question on the first pass', () => {
+    expect(nextUnanswered(qs, {}, 0)).toBe(1)
+    expect(nextUnanswered(qs, {}, -1)).toBe(0)
+  })
+
+  it('skips answered questions and returns null when nothing is left ahead', () => {
+    expect(nextUnanswered(qs, { b: 'x' }, 0)).toBe(2)
+    expect(nextUnanswered(qs, {}, 2)).toBeNull()
+    expect(nextUnanswered(qs, { b: '  ' }, 0)).toBe(1)
+  })
+
+  it('counts a picked blank option as answered', () => {
+    expect(nextUnanswered(qs, { a: '' }, -1)).toBe(1)
   })
 })

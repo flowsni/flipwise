@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useState } from 'react'
 import { NotFound } from '@/app/RouteError'
 import { useBack } from '@/app/useBack'
 import { type Card, type Deck, overrideWrong, type Progress, recordAnswer } from '@/db'
@@ -34,9 +34,8 @@ function TestRunner({
   progress: Map<string, Progress>
 }) {
   const back = useBack(`/deck/${deck.id}`)
-  const headerRef = useRef<HTMLElement>(null)
-  const [form, setForm] = useState({ key: 0, restored: true })
-  const resetForm = (restored: boolean) => setForm((prev) => ({ key: prev.key + 1, restored }))
+  const [formKey, setFormKey] = useState(0)
+  const resetForm = () => setFormKey((k) => k + 1)
   const {
     state,
     setState,
@@ -48,13 +47,13 @@ function TestRunner({
     unfinished: isTaking,
   })
   useRestartUndo(discarded, (saved) => {
-    resetForm(true)
+    resetForm()
     update(saved)
   })
 
   const start = (config: TestConfig, onlyCardIds?: string[]) => {
     const questions = generateTest(cards, config, Math.random, onlyCardIds)
-    resetForm(false)
+    resetForm()
     update({ version: 1, phase: 'taking', config, questions, answers: {}, overrides: {} })
     window.scrollTo({ top: 0 })
   }
@@ -68,7 +67,7 @@ function TestRunner({
   return (
     <StudyShell
       onClose={back}
-      headerRef={headerRef}
+      roomy={state?.phase === 'taking'}
       progress={
         state ? (state.phase === 'results' ? 1 : answeredCount / state.questions.length) : undefined
       }
@@ -81,11 +80,9 @@ function TestRunner({
       {!state && <TestSetup cards={cards} progress={progress} onStart={start} />}
       {state?.phase === 'taking' && (
         <TestForm
-          key={form.key}
+          key={formKey}
           deck={deck}
           state={state}
-          restored={form.restored}
-          headerRef={headerRef}
           onChange={(answers) => update({ ...state, answers })}
           onSubmit={() => {
             const result = gradeTest(
