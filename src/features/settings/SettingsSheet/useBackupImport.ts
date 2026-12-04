@@ -74,9 +74,17 @@ export function useBackupImport({
       const file = await pickFile('application/json,.json')
       if (!file) return
       const backup = parseBackup(await file.text())
-      setPending(backup)
-      setInspection(await inspectBackup(db, backup))
+      if (backup.kind === 'deck') setPending(backup)
+      const inspection = await inspectBackup(db, backup)
+      setInspection(inspection)
       if (backup.kind === 'deck') await apply(backup, { mode: 'copies', confirmedConflicts: [] })
+      // Nothing to merge with: no question. `skip` erases nothing even if a deck appeared meanwhile.
+      else if (inspection.deckCount === 0)
+        await apply(backup, { mode: 'skip' }).catch((e) => {
+          setPending(backup) // in Settings the question lets the user retry
+          throw e
+        })
+      else setPending(backup)
     } catch (e) {
       if (!(e instanceof BackupError)) console.error(e)
       toast.show({

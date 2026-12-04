@@ -28,7 +28,7 @@ export function CardList({
   deck: Deck
   cards: Card[]
   progress: Map<string, Progress>
-  highlight: string | null
+  highlight: ReadonlySet<string>
   onImport: () => void
   onExamples: (card: Card) => void
   onDelete: (card: Card) => void
@@ -58,7 +58,7 @@ export function CardList({
                 {t.deck.addCards}
               </Button>
               <Button variant="soft" onClick={onImport}>
-                {t.deck.import}
+                {t.import.title}
               </Button>
             </>
           }
@@ -73,7 +73,7 @@ export function CardList({
                 card={card}
                 deck={deck}
                 starred={!!progress.get(card.id)?.starred}
-                highlighted={highlight === card.id}
+                highlighted={highlight.has(card.id)}
                 onExamples={onExamples}
                 onDelete={onDelete}
               />

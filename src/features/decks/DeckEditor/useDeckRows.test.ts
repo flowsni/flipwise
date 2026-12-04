@@ -24,4 +24,23 @@ describe('useDeckRows', () => {
     expect(result.current.rows).toHaveLength(MAX_CARDS)
     expect(result.current.full).toBe(true)
   })
+
+  it('undoes an import back to the filled rows, or to one blank row', () => {
+    const { result } = renderHook(() => useDeckRows())
+    const first = result.current.rows[0]!.key
+    act(() => result.current.update(first, { term: 'kept' }))
+    let keys: string[] = []
+    act(() => {
+      keys = result.current.importCards([
+        { term: 'a', definition: 'а' },
+        { term: 'b', definition: 'б' },
+      ])
+    })
+    expect(result.current.rows.map((r) => r.key)).toEqual([first, ...keys])
+    act(() => result.current.remove(...keys))
+    expect(result.current.rows.map((r) => r.term)).toEqual(['kept'])
+    act(() => result.current.remove(first))
+    expect(result.current.rows).toHaveLength(1)
+    expect(result.current.rows[0]!.term).toBe('')
+  })
 })

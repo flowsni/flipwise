@@ -11,9 +11,7 @@ import {
   IconPlus,
   IconSearch,
   IconSettings,
-  IconUpload,
   Logo,
-  LogoMark,
   MotionLink,
   pressProps,
   Ring,
@@ -21,6 +19,7 @@ import {
   useToastPlacement,
 } from '@/design'
 import { t } from '@/i18n/ru'
+import { FirstRun } from './FirstRun'
 import { InstallHint } from './InstallHint'
 
 export function HomePage() {
@@ -82,9 +81,7 @@ export function HomePage() {
           </Link>
         )}
 
-        {decks.length === 0 && (
-          <EmptyState onCreate={() => navigate('/new')} onImport={() => settings.open()} />
-        )}
+        {decks.length === 0 && <FirstRun />}
 
         {decks.length > 0 && (
           <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -155,34 +152,5 @@ function DeckTile({ summary }: { summary: DeckSummary }) {
       </div>
       <span className="sr-only">{t.home.mastered(mastered, cardCount)}</span>
     </MotionLink>
-  )
-}
-
-function EmptyState({ onCreate, onImport }: { onCreate: () => void; onImport: () => void }) {
-  return (
-    <motion.div
-      initial={{ opacity: 0, scale: 0.97 }}
-      animate={{ opacity: 1, scale: 1 }}
-      className="raised mx-auto mt-6 flex max-w-md flex-col items-center gap-3 rounded-card px-6 py-10 text-center"
-    >
-      <motion.div
-        animate={{ rotate: [0, -6, 6, 0] }}
-        transition={{ duration: 1.6, repeat: Infinity, repeatDelay: 2 }}
-      >
-        <LogoMark size={80} />
-      </motion.div>
-      <h2 className="text-xl font-semibold">{t.home.empty}</h2>
-      <p className="text-ink-2">{t.home.emptyHint}</p>
-      <div className="mt-2 flex flex-wrap justify-center gap-2">
-        <Button variant="primary" onClick={onCreate}>
-          <IconPlus size={20} />
-          {t.home.create}
-        </Button>
-        <Button variant="soft" onClick={onImport}>
-          <IconUpload size={18} />
-          {t.settings.importFile}
-        </Button>
-      </div>
-    </motion.div>
   )
 }

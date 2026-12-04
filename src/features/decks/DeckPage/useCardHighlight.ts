@@ -1,35 +1,44 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router'
 import type { Card } from '@/db'
 
+const NONE: ReadonlySet<string> = new Set()
+
 /**
- * Arriving from search (?card=<id>): scroll to the card, flash it, and drop the parameter.
- * Only once the list is on screen (`ready`), otherwise there is nothing to scroll to.
- * Returns the id of the card to highlight.
+ * Scrolls to cards and flashes them: arriving from search (?card=<id>), or after an import.
+ * Waits until the list is on screen (`ready`) and the live query has brought the cards.
  */
-export function useCardHighlight(cards: Card[] | undefined, ready: boolean): string | null {
+export function useCardHighlight(cards: Card[] | undefined, ready: boolean) {
   const [params, setParams] = useSearchParams()
-  const [highlight, setHighlight] = useState<string | null>(null)
+  const [pending, setPending] = useState<string[] | null>(null)
+  const [highlight, setHighlight] = useState(NONE)
   const target = params.get('card')
 
   useEffect(() => {
     if (!target || !ready || !cards) return
     setParams({}, { replace: true, preventScrollReset: true })
-    if (!cards.some((c) => c.id === target)) return
-    setHighlight(target)
-    requestAnimationFrame(() =>
-      document
-        .querySelector(`#deck-cards [data-card="${CSS.escape(target)}"]`)
-        ?.scrollIntoView({ block: 'center' }),
-    )
+    if (cards.some((c) => c.id === target)) setPending([target])
   }, [target, ready, cards, setParams])
 
-  // Its own effect: dropping the parameter above re-runs that one and would cancel the timer.
   useEffect(() => {
-    if (!highlight) return
-    const timer = setTimeout(() => setHighlight(null), 2200)
+    const first = pending?.[0]
+    if (!first || !ready || !cards?.some((c) => c.id === first)) return
+    setPending(null)
+    setHighlight(new Set(pending))
+    requestAnimationFrame(() =>
+      document
+        .querySelector(`#deck-cards [data-card="${CSS.escape(first)}"]`)
+        ?.scrollIntoView({ block: 'center' }),
+    )
+  }, [pending, ready, cards])
+
+  // Its own effect: the ones above re-run on every list change and would cancel the timer.
+  useEffect(() => {
+    if (!highlight.size) return
+    const timer = setTimeout(() => setHighlight(NONE), 2200)
     return () => clearTimeout(timer)
   }, [highlight])
 
-  return highlight
+  const flash = useCallback((ids: string[]) => setPending(ids), [])
+  return { highlight, flash }
 }

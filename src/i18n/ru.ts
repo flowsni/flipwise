@@ -25,7 +25,8 @@ export const ru = {
     title: 'Мои наборы',
     create: 'Создать набор',
     empty: 'Здесь пока пусто',
-    emptyHint: 'Создайте первый набор или импортируйте карточки из Quizlet.',
+    emptyHint:
+      'Создайте набор или вставьте карточки текстом, например из Quizlet. Файл Flipwise вернёт ваши наборы.',
     mastered: (n: number, total: number) => `Выучено ${n} из ${total}`,
     installHint:
       'Чтобы Safari не стёр ваши наборы, добавьте Flipwise на экран «Домой»: «Поделиться» → «На экран „Домой“».',
@@ -50,7 +51,6 @@ export const ru = {
       `Выучено ${done} из ${total} · раунд ${round}`,
     testProgress: (done: number, total: number) => `Отвечено ${done} из ${total}`,
     edit: 'Редактировать',
-    import: 'Импорт',
     share: 'Поделиться набором',
     delete: 'Удалить набор',
     // The verb goes first: a narrow toast cuts the end of the message, not its meaning.
@@ -105,7 +105,6 @@ export const ru = {
     filterClear: 'Очистить поиск',
     filterEmpty: (q: string) => `Ничего не найдено по «${q}»`,
     filterFound: (n: number) => `Найдено: ${n}`,
-    import: 'Импорт текста',
     create: 'Создать',
     save: 'Сохранить',
     titleRequired: 'Введите название набора',
@@ -120,7 +119,7 @@ export const ru = {
       definition ? `Уже есть в наборе: № ${n} («${definition}»)` : `Уже есть в наборе: № ${n}`,
   },
   import: {
-    title: 'Импорт карточек',
+    title: 'Импорт текста',
     hint: 'Вставьте текст из Quizlet («Экспорт») или таблицы.',
     placeholder: 'apple\tяблоко\nboard\tдоска',
     termSep: 'Между термином и определением',
@@ -134,6 +133,7 @@ export const ru = {
     preview: 'Предпросмотр',
     found: (n: number) => `Найдено: ${ru.plural.cards(n)}`,
     skipped: (n: number) => `пропущено строк: ${n}`,
+    skippedRow: 'Пропущено',
     submit: (n: number) => `Импортировать ${n} ${plural(n, ['карточку', 'карточки', 'карточек'])}`,
     submitEmpty: 'Импортировать',
     added: (n: number) => `Добавлено: ${ru.plural.cards(n)}`,

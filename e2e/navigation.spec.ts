@@ -91,3 +91,34 @@ test('home has a single «Создать набор» button on a phone', async 
     page.getByRole('button', { name: 'Создать набор' }).filter({ visible: true }),
   ).toHaveCount(1)
 })
+
+test('text import into a deck shows the new cards, undoes, and drops the undo on leaving', async ({
+  page,
+}) => {
+  await openApp(page)
+  await seedDeck(page, 'big', 30)
+  await page.locator('main a[href="#/deck/big"]').click()
+  const rows = page.locator('#deck-cards [data-card]')
+  await expect(rows).toHaveCount(30)
+  const importText = async () => {
+    await page.getByRole('button', { name: 'Ещё', exact: true }).click()
+    await page.getByRole('menuitem', { name: 'Импорт текста' }).click()
+    const field = page.getByRole('dialog').locator('textarea')
+    await expect(field).toHaveValue('') // the sheet clears the last text once it opens
+    await field.fill('zebra\tзебра\nyak\tяк')
+    await page
+      .getByRole('dialog')
+      .getByRole('button', { name: /^Импортировать/ })
+      .click()
+  }
+  await importText()
+  await expect(rows.filter({ hasText: 'zebra' })).toBeInViewport()
+  await page.getByRole('button', { name: 'Отменить', exact: true }).click()
+  await expect(rows).toHaveCount(30)
+
+  await importText()
+  await expect(rows).toHaveCount(32)
+  await page.getByRole('button', { name: 'Назад', exact: true }).click()
+  await expect(page.locator('main a[href="#/deck/big"]')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Отменить', exact: true })).toHaveCount(0)
+})

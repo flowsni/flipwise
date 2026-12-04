@@ -93,8 +93,9 @@ export async function saveDeck(
   })
 }
 
-export async function appendCards(deckId: string, cards: CardInput[]): Promise<void> {
+export async function appendCards(deckId: string, cards: CardInput[]): Promise<string[]> {
   const now = Date.now()
+  const ids = cards.map(() => newId())
   await db.transaction('rw', db.decks, db.cards, async () => {
     const last = await db.cards
       .where('[deckId+position]')
@@ -103,7 +104,7 @@ export async function appendCards(deckId: string, cards: CardInput[]): Promise<v
     const start = (last?.position ?? -1) + 1
     await db.cards.bulkAdd(
       cards.map((c, i) => ({
-        id: newId(),
+        id: ids[i]!,
         deckId,
         position: start + i,
         term: c.term,
@@ -113,6 +114,15 @@ export async function appendCards(deckId: string, cards: CardInput[]): Promise<v
       })),
     )
     await db.decks.update(deckId, { updatedAt: now })
+  })
+  return ids
+}
+
+/** Undoes an import: the cards go with their progress, even if they were studied since. */
+export async function deleteCards(ids: string[]): Promise<void> {
+  await db.transaction('rw', db.cards, db.progress, async () => {
+    await db.cards.bulkDelete(ids)
+    await db.progress.bulkDelete(ids)
   })
 }
 

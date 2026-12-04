@@ -25,7 +25,7 @@ type Action =
   | { type: 'loaded'; rows: Row[] }
   | { type: 'updated'; key: string; patch: Partial<Row> }
   | { type: 'added'; row: Row }
-  | { type: 'removed'; key: string; fallback: Row }
+  | { type: 'removed'; keys: string[]; fallback: Row }
   | { type: 'imported'; incoming: Row[]; replaceKey?: string }
   | { type: 'reordered'; keys: string[] }
 
@@ -42,12 +42,10 @@ function reducer(s: State, a: Action): State {
     case 'added':
       if (s.rows.length >= MAX_CARDS) return s
       return { ...s, rows: [...s.rows, a.row], dirty: true }
-    case 'removed':
-      return {
-        ...s,
-        rows: s.rows.length > 1 ? s.rows.filter((r) => r.key !== a.key) : [a.fallback],
-        dirty: true,
-      }
+    case 'removed': {
+      const rows = s.rows.filter((r) => !a.keys.includes(r.key))
+      return { ...s, rows: rows.length ? rows : [a.fallback], dirty: true }
+    }
     case 'imported': {
       // Drop the row the text was pasted into and trailing blank rows, then append.
       const kept = s.rows.filter((r) => r.key !== a.replaceKey && isFilled(r))
@@ -74,6 +72,7 @@ export function useDeckRows(deck?: Deck) {
     }),
   )
   const focusKey = useRef<string | null>(null)
+  const scrollKey = useRef<string | null>(null)
 
   // By id, not by object: useDeck gives the cached deck first and then a fresh copy, and a
   // second load would replace what the user has already typed.
@@ -105,6 +104,17 @@ export function useDeckRows(deck?: Deck) {
     focusKey.current = null
   })
 
+  // Show the first imported row. Not focused: that would open the keyboard on phones. Skipped
+  // when it is the first row, so a new deck keeps its title field in view. By state, not DOM:
+  // removed blank rows are still playing their exit.
+  useEffect(() => {
+    const key = scrollKey.current
+    if (!key) return
+    scrollKey.current = null
+    if (state.rows[0]?.key === key) return
+    document.querySelector(`[data-row="${key}"]`)?.scrollIntoView({ block: 'center' })
+  })
+
   // Stable across renders, so a keystroke re-renders only the row being edited.
   const actions = useMemo(
     () => ({
@@ -114,13 +124,17 @@ export function useDeckRows(deck?: Deck) {
         focusKey.current = row.key
         dispatch({ type: 'added', row })
       },
-      remove: (key: string) => dispatch({ type: 'removed', key, fallback: emptyRow() }),
-      importCards: (cards: ParsedCard[], replaceKey?: string) =>
-        dispatch({
-          type: 'imported',
-          incoming: cards.map((c) => ({ key: newId(), term: c.term, definition: c.definition })),
-          replaceKey,
-        }),
+      remove: (...keys: string[]) => dispatch({ type: 'removed', keys, fallback: emptyRow() }),
+      importCards: (cards: ParsedCard[], replaceKey?: string) => {
+        const incoming = cards.map((c) => ({
+          key: newId(),
+          term: c.term,
+          definition: c.definition,
+        }))
+        scrollKey.current = incoming[0]?.key ?? null
+        dispatch({ type: 'imported', incoming, replaceKey })
+        return incoming.map((r) => r.key)
+      },
       reorder: (keys: string[]) => dispatch({ type: 'reordered', keys }),
     }),
     [],

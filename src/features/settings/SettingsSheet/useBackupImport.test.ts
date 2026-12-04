@@ -116,3 +116,23 @@ it.each(['unavailable', 'failed', 'restored'])('reports undo outcome: %s', async
   expect(mocks.clearQueryCache).toHaveBeenCalledTimes(outcome === 'restored' ? 2 : 1)
   error.mockRestore()
 })
+
+it('imports a backup into an empty database without asking', async () => {
+  mocks.inspectBackup.mockResolvedValue({ deckCount: 0, conflicts: [] })
+  mocks.importBackup.mockResolvedValueOnce({ status: 'imported', count: 2 })
+  const { result } = setup()
+  await act(() => result.current.choose())
+  expect(mocks.importBackup).toHaveBeenCalledWith({}, expect.anything(), { mode: 'skip' })
+  expect(result.current.pending).toBeNull()
+  expect(mocks.show).toHaveBeenLastCalledWith({ message: expect.stringContaining('2') })
+})
+
+it('asks again after a failed automatic import', async () => {
+  mocks.inspectBackup.mockResolvedValue({ deckCount: 0, conflicts: [] })
+  mocks.importBackup.mockRejectedValueOnce(new Error('disk full'))
+  const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+  const { result } = setup()
+  await act(() => result.current.choose())
+  expect(result.current.pending).not.toBeNull()
+  error.mockRestore()
+})
