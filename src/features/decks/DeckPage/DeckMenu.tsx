@@ -1,7 +1,15 @@
 import { useNavigate } from 'react-router'
 import { useBack } from '@/app/useBack'
 import { type Deck, db, deleteDeck, restoreSnapshot } from '@/db'
-import { IconEdit, IconShare, IconSparkles, IconTrash, IconUpload, Menu, useToast } from '@/design'
+import {
+  IconDownload,
+  IconEdit,
+  IconShare,
+  IconSparkles,
+  IconTrash,
+  Menu,
+  useToast,
+} from '@/design'
 import { t } from '@/i18n/ru'
 import { backupFileName, exportDeck, shareOrDownloadJson } from '@/lib'
 
@@ -45,7 +53,7 @@ export function DeckMenu({
               icon: <IconEdit />,
               onSelect: () => navigate(`/deck/${deck.id}/edit`),
             },
-            { label: t.deck.import, icon: <IconUpload />, onSelect: onImport },
+            { label: t.import.title, icon: <IconDownload />, onSelect: onImport },
             { label: t.deck.share, icon: <IconShare />, onSelect: onShare },
           ],
         },

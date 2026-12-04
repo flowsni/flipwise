@@ -4,6 +4,7 @@ export {
   appendCards,
   createDeck,
   deleteCard,
+  deleteCards,
   deleteDeck,
   getDeckCards,
   restoreSnapshot,

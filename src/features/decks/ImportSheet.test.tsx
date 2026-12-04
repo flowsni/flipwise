@@ -52,3 +52,14 @@ describe('ImportSheet room', () => {
     expect(screen.queryByText(t.import.nothing)).toBeNull()
   })
 })
+
+it('shows skipped lines above the cards', () => {
+  render(
+    <ImportSheet open onClose={() => {}} onImport={() => {}} initialText={'a\tА\nno separator'} />,
+  )
+  const row = screen.getByText('no separator').closest('tr')!
+  expect(row.textContent).toContain(t.import.skippedRow)
+  expect(row.compareDocumentPosition(screen.getByText('a').closest('tr')!)).toBe(
+    Node.DOCUMENT_POSITION_FOLLOWING,
+  )
+})

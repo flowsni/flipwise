@@ -51,6 +51,22 @@ test('import sheet: the button label fits, the separator error has its own line'
   expect(await fits()).toBe(true)
 })
 
+test('import sheet: the preview moves nothing and the sheet scrolls as one', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 })
+  await openApp(page)
+  await page.goto('/#/new')
+  await page.getByRole('button', { name: 'Импорт текста' }).click()
+  const dialog = page.getByRole('dialog')
+  await expect(dialog).toHaveCSS('transform', 'none')
+  const before = await dialog.boundingBox()
+  const lines = Array.from({ length: 60 }, (_, i) => `word ${i}\tслово ${i}`)
+  await dialog.locator('textarea').fill(['no separator', ...lines].join('\n'))
+  await expect(dialog.getByText('Пропущено', { exact: true })).toBeAttached()
+  expect(await dialog.boundingBox()).toEqual(before)
+  const table = dialog.locator('table').locator('..')
+  expect(await table.evaluate((el) => getComputedStyle(el).overflowY)).toBe('clip')
+})
+
 test('long word and fast swipes never widen the flashcards page', async ({ page }) => {
   await openApp(page)
   await seedDeck(page, 'long', 5, LONG)

@@ -19,7 +19,7 @@ PWA с карточками: всё работает в браузере, сво
 | `features/hard`       | «Трудные слова»                                                            | `app`, `decks`                                           |
 | `features/search`     | поиск по всем колодам                                                      | `app`                                                    |
 | `features/ai`         | примеры: промпты, провайдеры, шторки                                       | `decks`, `flashcards`, `settings`                        |
-| `features/settings`   | тема, озвучка, ключи ИИ, бэкап                                             | `app`                                                    |
+| `features/settings`   | тема, озвучка, ключи ИИ, бэкап                                             | `app`, `decks`                                           |
 | `features/tts`        | озвучка через Web Speech API                                               | `ai`, `decks`, `flashcards`, `learn`, `settings`, `test` |
 
 ## Путь данных
@@ -68,6 +68,12 @@ flowchart LR
 
 `settings/SettingsSheet/useBackupImport.ts` управляет выбором файла и повторной попыткой. После замены `SettingsProvider` вызывает переход на главную из `App`, закрывает настройки и показывает тост после завершения закрытия и снятия `inert`. При записи настройки закрыть нельзя. После импорта и отмены сбрасывается кэш запросов.
 
+Если наборов нет, бэкап импортируется сразу в режиме `skip`, без вопроса «Как импортировать?»: `skip` ничего не стирает, даже если набор появился в другой вкладке. Пустая главная (`decks/FirstRun.tsx`) вызывает тот же хук напрямую, без листа настроек.
+
+### Импорт текста
+
+`decks/ImportSheet.tsx` разбирает текст и показывает превью. Страница набора пишет карточки через `appendCards` (возвращает id), редактор — через `useDeckRows.importCards` (возвращает ключи строк). Оба показывают «Добавлено» с «Отменить» через `decks/useImportedToast.ts`: тост закрывается, когда экран уходит, иначе отмена прошла бы под занятием или редактор сохранил бы удалённые карточки снова. Отмена на странице набора — `deleteCards` вместе с прогрессом.
+
 ## Движки
 
 | Файл                             | Вход                                                                        | Выход                                                                                                            |
@@ -96,7 +102,7 @@ flowchart LR
 - Цикл импортов: `app/SettingsContext.tsx` → `settings/SettingsSheet` → `AiSection.tsx` → `useKeyCheck.ts` → `ai/AiErrorBox.tsx` → `app/SettingsContext.tsx`.
 - Папки зависят друг от друга: `app` ↔ features (`useBack`, `RouteError`, `SettingsContext`, `theme`), `study` ↔ `flashcards`/`learn`/`test` (обратная сторона — `study/sessionProgress.ts`), `i18n` ↔ `lib` (`i18n/ru.ts`, `lib/languages.ts`).
 - Таблицы читаются мимо `db/hooks.ts`: `study/useSessionProgress.ts`, `flashcards/FlashcardsPage/useFlashSession.ts`, `search/SearchPage.tsx`, `ai/ExamplesSheet.tsx`. `lib/backupImport.ts` сам пишет в базу.
-- Файлы компонентов длиннее ~200 строк: `flashcards/SwipeCard.tsx` (268), `learn/LearnPage.tsx` (205), `ai/ExamplesSheet.tsx` (236), `decks/ImportSheet.tsx` (232), `flashcards/FlashcardsPage/index.tsx` (263), `decks/DeckEditor/index.tsx` (228), `learn/QuestionView/index.tsx` (210), `ai/BulkExamplesSheet.tsx` (209).
+- Файлы компонентов длиннее ~200 строк: `flashcards/SwipeCard.tsx` (268), `learn/LearnPage.tsx` (205), `ai/ExamplesSheet.tsx` (236), `decks/ImportSheet.tsx` (268, вместе с `PreviewTable`), `flashcards/FlashcardsPage/index.tsx` (263), `decks/DeckEditor/index.tsx` (210), `learn/QuestionView/index.tsx` (210), `ai/BulkExamplesSheet.tsx` (209).
 - Тест длиннее ~300 строк: `decks/DeckEditor/index.test.tsx` (312).
 - Минимум карточек задан числом `2` вместо `MIN_CARDS`: `decks/DeckPage/ModeTiles.tsx`, `hard/HardStudyButtons.tsx`.
 - Русский текст вне `i18n/ru.ts`: название и описание демо-колоды (`db/seed.ts`).

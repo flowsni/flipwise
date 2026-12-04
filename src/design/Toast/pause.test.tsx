@@ -71,3 +71,43 @@ it('keeps the notification shown by an undo action', () => {
   fireEvent.click(screen.getByText('Undo'))
   expect(screen.getByText('Restored')).toBeTruthy()
 })
+
+function Plain({ options }: { options: Parameters<ReturnType<typeof useToast>['show']>[0] }) {
+  const toast = useToast()
+  return (
+    <button type="button" onClick={() => toast.show(options)}>
+      Show
+    </button>
+  )
+}
+
+const bar = () => document.querySelector<HTMLElement>('.toast-time')
+
+it('shows the time bar only for an action toast that hides itself', () => {
+  const action = { label: 'Undo', onClick: () => {} }
+  for (const options of [{ message: 'A' }, { message: 'B', action, duration: 0 }]) {
+    render(
+      <ToastProvider>
+        <Plain options={options} />
+      </ToastProvider>,
+    )
+    fireEvent.click(screen.getByText('Show'))
+    expect(bar()).toBeNull()
+    cleanup()
+  }
+})
+
+it('stops the time bar while hovered and restarts it after', () => {
+  render(
+    <ToastProvider>
+      <Plain options={{ message: 'A', action: { label: 'Undo', onClick: () => {} } }} />
+    </ToastProvider>,
+  )
+  fireEvent.click(screen.getByText('Show'))
+  expect(bar()?.style.animation).toContain('fw-toast-time 5000ms')
+  const toast = screen.getByText('Undo').parentElement!
+  fireEvent.mouseEnter(toast)
+  expect(bar()?.style.animation).toBe('none')
+  fireEvent.mouseLeave(toast)
+  expect(bar()?.style.animation).toContain('fw-toast-time 5000ms')
+})

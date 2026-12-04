@@ -23,6 +23,7 @@ export function Sheet({
   children,
   footer,
   wide,
+  tall,
 }: {
   open: boolean
   onClose: () => void
@@ -31,11 +32,13 @@ export function Sheet({
   children: ReactNode
   footer?: ReactNode
   wide?: boolean
+  /** Full height from the start: content that grows (a preview) does not move the sheet. */
+  tall?: boolean
 }) {
   return createPortal(
     <AnimatePresence onExitComplete={onExitComplete}>
       {open && (
-        <SheetPanel onClose={onClose} title={title} footer={footer} wide={wide}>
+        <SheetPanel onClose={onClose} title={title} footer={footer} wide={wide} tall={tall}>
           {children}
         </SheetPanel>
       )}
@@ -50,12 +53,14 @@ function SheetPanel({
   children,
   footer,
   wide,
+  tall,
 }: {
   onClose: () => void
   title: string
   children: ReactNode
   footer?: ReactNode
   wide?: boolean
+  tall?: boolean
 }) {
   const desktop = useMediaQuery('(min-width: 768px)')
   const panelRef = useRef<HTMLDivElement>(null)
@@ -126,6 +131,7 @@ function SheetPanel({
         className={cx(
           'relative flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-[1.75rem] bg-surface shadow-float outline-none md:rounded-[1.75rem]',
           wide ? 'md:max-w-2xl' : 'md:max-w-lg',
+          tall && 'h-[92dvh]',
         )}
         initial={desktop ? { opacity: 0, scale: 0.96, y: 12 } : { y: '100%' }}
         animate={desktop ? { opacity: 1, scale: 1, y: 0 } : { y: 0 }}

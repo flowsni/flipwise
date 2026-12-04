@@ -93,6 +93,7 @@ export function ImportSheet({
       onClose={onClose}
       title={t.import.title}
       wide
+      tall
       footer={
         <>
           {problem && <p className="mb-2 text-center text-[0.9375rem] text-bad">{problem}</p>}
@@ -197,36 +198,71 @@ export function ImportSheet({
             </Checkbox>
           )}
           {result.cards.length > 0 && (
-            <div className="max-h-64 overflow-auto rounded-xl border border-line">
-              <table className="w-full text-left text-[0.9375rem]">
-                <thead className="sticky top-0 bg-surface-2 text-ink-2">
-                  <tr>
-                    <th className="w-10 px-3 py-2 font-medium">#</th>
-                    <th className="px-3 py-2 font-medium">{t.editor.term}</th>
-                    <th className="px-3 py-2 font-medium">{t.editor.definition}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {result.cards.slice(0, 200).map((c, i) => (
-                    <tr
-                      // biome-ignore lint/suspicious/noArrayIndexKey: preview rows have no identity
-                      key={i}
-                      className={cx(
-                        'border-t border-line align-top',
-                        skipDuplicates && isDuplicate[i] && 'text-ink-3 line-through',
-                      )}
-                    >
-                      <td className="px-3 py-2 text-ink-3 tabular-nums">{i + 1}</td>
-                      <td className="px-3 py-2 wrap-anywhere">{c.term}</td>
-                      <td className="px-3 py-2 wrap-anywhere text-ink-2">{c.definition}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            <PreviewTable
+              cards={result.cards}
+              skipped={result.skipped}
+              struck={skipDuplicates ? isDuplicate : []}
+            />
           )}
         </div>
       </div>
     </Sheet>
+  )
+}
+
+const PREVIEW_ROWS = 200
+
+function PreviewTable({
+  cards,
+  skipped,
+  struck,
+}: {
+  cards: readonly ParsedCard[]
+  skipped: readonly string[]
+  /** Duplicates that will not be imported, by card index. */
+  struck: readonly boolean[]
+}) {
+  return (
+    // overflow-clip, not hidden: hidden would make this the scroller and break the sticky head.
+    // One scroll for the whole sheet.
+    <div className="overflow-clip rounded-xl border border-line">
+      <table className="w-full text-left text-[0.9375rem]">
+        <thead className="sticky -top-2 bg-surface-2 text-ink-2">
+          <tr>
+            <th className="w-10 px-3 py-2 font-medium">#</th>
+            <th className="px-3 py-2 font-medium">{t.editor.term}</th>
+            <th className="px-3 py-2 font-medium">{t.editor.definition}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {skipped.slice(0, PREVIEW_ROWS).map((line, i) => (
+            // biome-ignore lint/suspicious/noArrayIndexKey: preview rows have no identity
+            <tr key={`s${i}`} className="border-t border-line align-top text-ink-3">
+              <td className="px-3 py-2">
+                <span aria-hidden="true">—</span>
+                <span className="sr-only">{t.import.skippedRow}</span>
+              </td>
+              <td colSpan={2} className="px-3 py-2 wrap-anywhere">
+                {line}
+              </td>
+            </tr>
+          ))}
+          {cards.slice(0, PREVIEW_ROWS).map((c, i) => (
+            <tr
+              // biome-ignore lint/suspicious/noArrayIndexKey: preview rows have no identity
+              key={i}
+              className={cx(
+                'border-t border-line align-top',
+                struck[i] && 'text-ink-3 line-through',
+              )}
+            >
+              <td className="px-3 py-2 text-ink-3 tabular-nums">{i + 1}</td>
+              <td className="px-3 py-2 wrap-anywhere">{c.term}</td>
+              <td className="px-3 py-2 wrap-anywhere text-ink-2">{c.definition}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   )
 }

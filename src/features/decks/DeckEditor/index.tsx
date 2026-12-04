@@ -7,21 +7,21 @@ import {
   Button,
   IconButton,
   IconChevronLeft,
+  IconDownload,
   IconPlus,
-  IconUpload,
   SectionHeader,
   TopBar,
-  useToast,
   useToastPlacement,
 } from '@/design'
 import { ImportSheet } from '@/features/decks/ImportSheet'
 import { t } from '@/i18n/ru'
-import { MAX_CARDS, type ParsedCard, setSetting } from '@/lib'
+import { MAX_CARDS, setSetting } from '@/lib'
 import { DeckMetaFields } from './DeckMetaFields'
 import { EditorRows } from './EditorRows'
 import { UnsavedSheet } from './UnsavedSheet'
 import { useDeckMeta } from './useDeckMeta'
 import { useDeckRows } from './useDeckRows'
+import { useEditorImport } from './useEditorImport'
 
 export function DeckEditor() {
   const { deckId } = useParams()
@@ -34,16 +34,12 @@ export function DeckEditor() {
 function EditorForm({ deck }: { deck?: Deck }) {
   const navigate = useNavigate()
   const back = useBack(deck ? `/deck/${deck.id}` : '/')
-  const toast = useToast()
   useToastPlacement('raised')
   const { meta, set: setMeta, flagMissingTitle } = useDeckMeta(deck)
   const rows = useDeckRows(deck)
-  const [importState, setImportState] = useState<{ open: boolean; text: string; rowKey?: string }>({
-    open: false,
-    text: '',
-  })
   const [saving, setSaving] = useState(false)
   const [query, setQuery] = useState('')
+  const importing = useEditorImport(rows, () => setQuery(''))
   const titleRef = useRef<HTMLInputElement>(null)
   const dirty = meta.dirty || rows.dirty
   // A ref, not state: useBlocker registers its callback in a passive effect, so state set in
@@ -68,17 +64,6 @@ function EditorForm({ deck }: { deck?: Deck }) {
     setQuery('')
     add()
   }, [add, full])
-  const onPasteImport = useCallback(
-    (text: string, rowKey?: string) => setImportState({ open: true, text, rowKey }),
-    [],
-  )
-
-  const importRows = (cards: ParsedCard[], replaceKey?: string) => {
-    setQuery('')
-    rows.importCards(cards, replaceKey)
-    toast.show({ message: t.import.added(cards.length) })
-  }
-
   // Enter must never submit the form (it would save and close the editor mid-typing):
   // it moves to the next visible field instead. The last definition adds a row itself, and
   // the description (a textarea) keeps Enter for a line break.
@@ -171,13 +156,9 @@ function EditorForm({ deck }: { deck?: Deck }) {
           title={t.plural.cards(rows.filled)}
           className="mt-8 mb-3"
           action={
-            <Button
-              size="sm"
-              variant="soft"
-              onClick={() => setImportState({ open: true, text: '' })}
-            >
-              <IconUpload size={16} />
-              {t.editor.import}
+            <Button size="sm" variant="soft" onClick={importing.open}>
+              <IconDownload size={16} />
+              {t.import.title}
             </Button>
           }
         />
@@ -194,7 +175,7 @@ function EditorForm({ deck }: { deck?: Deck }) {
           onRemove={rows.remove}
           onReorder={rows.reorder}
           onAdd={addRow}
-          onPasteImport={onPasteImport}
+          onPasteImport={importing.onPasteImport}
         />
       </main>
 
@@ -209,13 +190,13 @@ function EditorForm({ deck }: { deck?: Deck }) {
       </div>
 
       <ImportSheet
-        open={importState.open}
-        initialText={importState.text}
+        open={importing.sheet.open}
+        initialText={importing.sheet.text}
         existingTerms={rows.rows.map((r) => r.term)}
         lang={meta.termLang}
         room={MAX_CARDS - rows.filled}
-        onClose={() => setImportState((s) => ({ ...s, open: false }))}
-        onImport={(cards) => importRows(cards, importState.rowKey)}
+        onClose={importing.close}
+        onImport={importing.importRows}
       />
       <UnsavedSheet
         open={blocker.state === 'blocked'}

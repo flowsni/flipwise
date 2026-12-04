@@ -24,11 +24,11 @@ export function DataSection(props: {
     <Section title={t.settings.data} id="settings-data">
       <div className="grid gap-3 sm:grid-cols-2">
         <Button variant="raised" size="lg" onClick={onExport} disabled={busy}>
-          <IconDownload size={20} />
+          <IconUpload size={20} />
           {t.settings.exportAll}
         </Button>
         <Button variant="raised" size="lg" onClick={choose} disabled={busy}>
-          <IconUpload size={20} />
+          <IconDownload size={20} />
           {t.settings.importFile}
         </Button>
       </div>

@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { db } from './db'
-import { createDeck, getDeckCards, saveDeck } from './decks'
+import { appendCards, createDeck, deleteCards, getDeckCards, saveDeck } from './decks'
+import { toggleStar } from './progress'
 
 afterEach(async () => {
   await Promise.all([db.decks.clear(), db.cards.clear(), db.progress.clear()])
@@ -40,5 +41,22 @@ describe('saveDeck examples', () => {
     const { id, cardId } = await setup() // examples without `definition`
     await saveDeck(id, meta, [{ id: cardId, term: 'word', definition: 'новое' }])
     expect((await getDeckCards(id))[0]!.examples).toEqual({ ...examples, definition: 'слово' })
+  })
+})
+
+describe('appendCards and deleteCards', () => {
+  it('returns the new ids and removes exactly those cards with their progress', async () => {
+    const id = await createDeck(meta, [{ term: 'old', definition: 'старое' }])
+    const ids = await appendCards(id, [
+      { term: 'a', definition: 'а' },
+      { term: 'b', definition: 'б' },
+    ])
+    const cards = await getDeckCards(id)
+    expect(cards.map((c) => c.id).slice(1)).toEqual(ids)
+    const old = cards[0]!.id
+    for (const cardId of [old, ...ids]) await toggleStar(cardId, id)
+    await deleteCards(ids)
+    expect((await getDeckCards(id)).map((c) => c.id)).toEqual([old])
+    expect((await db.progress.toArray()).map((p) => p.cardId)).toEqual([old])
   })
 })

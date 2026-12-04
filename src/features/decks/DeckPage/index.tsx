@@ -6,6 +6,7 @@ import {
   appendCards,
   type Card,
   deleteCard,
+  deleteCards,
   isMastered,
   restoreSnapshot,
   useDeck,
@@ -17,6 +18,7 @@ import { IconButton, IconChevronLeft, SectionHeader, TopBar, useToast } from '@/
 import { BulkExamplesSheet } from '@/features/ai/BulkExamplesSheet'
 import { ExamplesSheet } from '@/features/ai/ExamplesSheet'
 import { ImportSheet } from '@/features/decks/ImportSheet'
+import { useImportedToast } from '@/features/decks/useImportedToast'
 import { HardList } from '@/features/hard/HardList'
 import { HardStudyButtons } from '@/features/hard/HardStudyButtons'
 import { useSessionProgress } from '@/features/study/useSessionProgress'
@@ -54,7 +56,8 @@ export function DeckPage() {
     flashSession !== undefined &&
     learnSession !== undefined &&
     testSession !== undefined
-  const highlight = useCardHighlight(cards, ready)
+  const { highlight, flash } = useCardHighlight(cards, ready)
+  const importedToast = useImportedToast()
 
   const onDeleteCard = useCallback(
     async (card: Card) => {
@@ -140,8 +143,9 @@ export function DeckPage() {
         room={MAX_CARDS - cards.length}
         onClose={() => setImportOpen(false)}
         onImport={async (parsed) => {
-          await appendCards(deck.id, parsed)
-          toast.show({ message: t.import.added(parsed.length) })
+          const ids = await appendCards(deck.id, parsed)
+          flash(ids)
+          importedToast(ids.length, () => deleteCards(ids))
         }}
       />
       <ExamplesSheet card={examplesFor} deck={deck} onClose={() => setExamplesFor(null)} />

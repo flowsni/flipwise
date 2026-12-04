@@ -84,8 +84,9 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     (options: ToastOptions) => {
       const id = nextId.current++
       // One toast at a time keeps the bottom of the screen calm.
-      setItems([{ ...options, id }])
-      timer.start(id, options.duration ?? (options.action ? 5000 : 3000))
+      const duration = options.duration ?? (options.action ? 5000 : 3000)
+      setItems([{ ...options, id, duration }])
+      timer.start(id, duration)
       return id
     },
     [timer],

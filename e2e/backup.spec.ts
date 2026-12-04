@@ -27,7 +27,7 @@ const backup = (ids: string[]) => ({
   progress: [],
 })
 
-async function selectBackup(page: Page, ids: string[]) {
+async function pickBackup(page: Page, ids: string[]) {
   const chooser = page.waitForEvent('filechooser')
   await page.getByRole('button', { name: 'Импорт из файла' }).click()
   await (await chooser).setFiles({
@@ -35,8 +35,46 @@ async function selectBackup(page: Page, ids: string[]) {
     mimeType: 'application/json',
     buffer: Buffer.from(JSON.stringify(backup(ids))),
   })
+}
+
+async function selectBackup(page: Page, ids: string[]) {
+  await pickBackup(page, ids)
   await expect(page.getByText('Как импортировать?')).toBeVisible()
 }
+
+/** Removes every deck, demo included, and waits for the empty home. */
+async function emptyHome(page: Page) {
+  await openApp(page)
+  await page.evaluate(async () => {
+    const db = await new Promise<IDBDatabase>((resolve) => {
+      const request = indexedDB.open('flipwise')
+      request.onsuccess = () => resolve(request.result)
+    })
+    const tx = db.transaction(['decks', 'cards', 'progress', 'sessions'], 'readwrite')
+    for (const name of tx.objectStoreNames) tx.objectStore(name).clear()
+    await new Promise<void>((resolve) => {
+      tx.oncomplete = () => resolve()
+    })
+    db.close()
+  })
+  await page.reload()
+  await expect(page.getByText('Здесь пока пусто')).toBeVisible()
+}
+
+test('the empty home imports a backup at once, without the question', async ({ page }) => {
+  await emptyHome(page)
+  await pickBackup(page, ['new'])
+  await expect(page.locator('main a[href="#/deck/new"]')).toBeVisible()
+  await expect(page.getByText('Как импортировать?')).toHaveCount(0)
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+})
+
+test('the empty home opens the editor with the text import sheet', async ({ page }) => {
+  await emptyHome(page)
+  await page.getByRole('button', { name: 'Импорт текста' }).click()
+  await expect(page).toHaveURL(/#\/new$/)
+  await expect(page.getByRole('dialog', { name: 'Импорт текста' })).toBeVisible()
+})
 
 async function deckIds(page: Page) {
   return page.evaluate(async () => {
