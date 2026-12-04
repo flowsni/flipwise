@@ -44,6 +44,7 @@ export {
   enterSpring,
   flipSpring,
   pressSpring,
+  quickSpring,
   ringSpring,
   snappySpring,
   softSpring,

@@ -2,7 +2,16 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { AnimatePresence, motion } from 'motion/react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { type Card, type Deck, db, type ExampleItem, type Level, updateCardExamples } from '@/db'
-import { Button, cx, enterSpring, IconRefresh, IconTrash, Sheet, useToast } from '@/design'
+import {
+  Button,
+  cx,
+  enterSpring,
+  IconRefresh,
+  IconTrash,
+  quickSpring,
+  Sheet,
+  useToast,
+} from '@/design'
 import { SpeakButton } from '@/features/tts/SpeakButton'
 import { t } from '@/i18n/ru'
 import { oneLine } from '@/lib'
@@ -170,6 +179,13 @@ function ExamplesBody({
   )
 }
 
+const reveal = {
+  initial: { opacity: 0, height: 0 },
+  animate: { opacity: 1, height: 'auto' },
+  exit: { opacity: 0, height: 0 },
+  transition: quickSpring,
+}
+
 function ExampleRow({ item, index, deck }: { item: ExampleItem; index: number; deck: Deck }) {
   const [open, setOpen] = useState(false)
   const mono = isMonolingual(deck)
@@ -192,27 +208,29 @@ function ExampleRow({ item, index, deck }: { item: ExampleItem; index: number; d
         <span lang={deck.termLang} className="block text-[1.0625rem] leading-relaxed">
           <Marked text={item.text} />
         </span>{' '}
+        {/* The hint leaves and the translation enters with the same curve, so from rest their heights
+            sum to a monotonic change. Any overshoot (bounce > 0) brings the jump back. */}
         <AnimatePresence initial={false}>
           {open ? (
             <motion.span
               key="tr"
-              initial={{ opacity: 0, height: 0 }}
-              animate={{ opacity: 1, height: 'auto' }}
-              exit={{ opacity: 0, height: 0 }}
+              {...reveal}
               lang={mono ? deck.termLang : deck.defLang}
-              className="block overflow-hidden pt-1.5 text-ink-2"
+              className="block overflow-hidden text-ink-2"
             >
-              <Marked text={item.translation} />
+              <span className="block pt-1.5">
+                <Marked text={item.translation} />
+              </span>
             </motion.span>
           ) : (
             <motion.span
               key="hint"
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              className="block pt-1 text-[0.9375rem] text-ink-3"
+              {...reveal}
+              className="block overflow-hidden text-[0.9375rem] text-ink-3"
             >
-              {mono ? t.examples.showExplanation : t.examples.showTranslation}
+              <span className="block pt-1">
+                {mono ? t.examples.showExplanation : t.examples.showTranslation}
+              </span>
             </motion.span>
           )}
         </AnimatePresence>
