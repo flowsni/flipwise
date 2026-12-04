@@ -115,3 +115,12 @@ export function isAnswered(q: TestQuestion, answers: Readonly<Record<string, str
   const given = answers[q.id]
   return q.type === 'choice' ? given !== undefined : (given ?? '').trim() !== ''
 }
+
+export function nextUnanswered(
+  questions: readonly TestQuestion[],
+  answers: Readonly<Record<string, string>>,
+  from: number,
+): number | null {
+  const i = questions.findIndex((q, j) => j > from && !isAnswered(q, answers))
+  return i === -1 ? null : i
+}
