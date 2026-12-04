@@ -1,4 +1,5 @@
 import { motion } from 'motion/react'
+import { useState } from 'react'
 import { IconButton } from '@/design/Button'
 import { IconX } from '@/design/icons'
 import { spring } from '@/design/motion'
@@ -27,6 +28,8 @@ export function ToastView({
   onDismiss: () => void
 }) {
   const top = position === 'top'
+  const [hover, setHover] = useState(false)
+  const [focus, setFocus] = useState(false)
   return (
     <motion.div
       layout
@@ -35,14 +38,25 @@ export function ToastView({
       animate={{ opacity: 1, y: 0, scale: 1 }}
       exit={{ opacity: 0, y: top ? -16 : 16, scale: 0.97 }}
       transition={spring}
-      onMouseEnter={() => onHold('hover')}
-      onMouseLeave={() => onRelease('hover')}
-      onFocus={() => onHold('focus')}
+      onMouseEnter={() => {
+        setHover(true)
+        onHold('hover')
+      }}
+      onMouseLeave={() => {
+        setHover(false)
+        onRelease('hover')
+      }}
+      onFocus={() => {
+        setFocus(true)
+        onHold('focus')
+      }}
       onBlur={(event) => {
         // Focus moving between the toast's own buttons is not leaving it.
-        if (!event.currentTarget.contains(event.relatedTarget)) onRelease('focus')
+        if (event.currentTarget.contains(event.relatedTarget)) return
+        setFocus(false)
+        onRelease('focus')
       }}
-      className={`pointer-events-auto col-start-1 row-start-1 flex max-w-md items-center gap-3 rounded-2xl bg-toast py-2 pr-2 pl-4 text-[1.0625rem] text-toast-ink shadow-float ${positions[position]}`}
+      className={`pointer-events-auto relative col-start-1 row-start-1 flex overflow-hidden max-w-md items-center gap-3 rounded-2xl bg-toast py-2 pr-2 pl-4 text-[1.0625rem] text-toast-ink shadow-float ${positions[position]}`}
     >
       <span title={toast.message} className="line-clamp-2 min-w-0 flex-1 [overflow-wrap:anywhere]">
         {toast.message}
@@ -69,6 +83,18 @@ export function ToastView({
       >
         <IconX size={18} />
       </IconButton>
+      {toast.action && toast.duration ? (
+        // CSS, not motion: reducedMotion="user" would drop the transform. `forwards` keeps the bar
+        // empty while the toast plays its exit. Restarts from full after a hold, like the timer.
+        <div
+          aria-hidden
+          className="toast-time absolute inset-x-0 bottom-0 h-1 origin-left bg-toast-action"
+          style={{
+            animation:
+              hover || focus ? 'none' : `fw-toast-time ${toast.duration}ms linear forwards`,
+          }}
+        />
+      ) : null}
     </motion.div>
   )
 }

@@ -241,8 +241,20 @@
   animation: fw-shimmer 1.4s ease-in-out infinite;
 }
 
+@keyframes fw-toast-time {
+  from {
+    transform: scaleX(1);
+  }
+  to {
+    transform: scaleX(0);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .skeleton {
     animation: none;
+  }
+  .toast-time {
+    display: none;
   }
 }
