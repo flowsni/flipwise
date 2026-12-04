@@ -249,3 +249,75 @@ test.describe('toasts stay clear of the bottom buttons', () => {
     expect(lines).toBeLessThanOrEqual(2.1)
   })
 })
+
+test('revealing an example translation grows the row smoothly, hiding shrinks it', async ({
+  page,
+}) => {
+  await openApp(page)
+  await seedDeck(page, 'ex', 1)
+  await page.evaluate(async () => {
+    const db = await new Promise<IDBDatabase>((resolve) => {
+      const req = indexedDB.open('flipwise')
+      req.onsuccess = () => resolve(req.result)
+    })
+    const tx = db.transaction('cards', 'readwrite')
+    const store = tx.objectStore('cards')
+    const get = store.get('ex0')
+    get.onsuccess = () => {
+      store.put({
+        ...get.result,
+        examples: {
+          items: [
+            {
+              text: 'The word shows up in a short sentence.',
+              translation:
+                'Длинный перевод примера, который занимает две или три строки на узком экране телефона, чтобы рост был заметен.',
+            },
+          ],
+          provider: 'anthropic',
+          model: 'test',
+          createdAt: Date.now(),
+        },
+      })
+    }
+    await new Promise((resolve) => {
+      tx.oncomplete = resolve
+    })
+  })
+  await page.reload()
+  await page.goto('/#/deck/ex')
+  await page.locator('[data-card] [role="button"]').first().click()
+  await expect(page.getByRole('dialog')).toHaveCSS('transform', 'none')
+  const row = page.getByRole('dialog').locator('button[aria-expanded]').locator('..')
+  await expect(row).toHaveCSS('opacity', '1')
+  await expect(row).toHaveCSS('transform', 'none')
+
+  // Click and sampling in one evaluate: a separate click would race the first frames.
+  const sample = () =>
+    page.evaluate(async () => {
+      const btn = document.querySelector('[role="dialog"] button[aria-expanded]') as HTMLElement
+      const row = btn.parentElement as HTMLElement
+      const first = row.getBoundingClientRect().height
+      let prev = first
+      let minStep = 0
+      let maxStep = 0
+      btn.click()
+      const end = performance.now() + 600
+      while (performance.now() < end) {
+        await new Promise(requestAnimationFrame)
+        const h = row.getBoundingClientRect().height
+        minStep = Math.min(minStep, h - prev)
+        maxStep = Math.max(maxStep, h - prev)
+        prev = h
+      }
+      return { first, last: prev, minStep, maxStep }
+    })
+
+  const open = await sample()
+  expect(open.minStep).toBeGreaterThanOrEqual(-1)
+  expect(open.last).toBeGreaterThan(open.first)
+
+  const close = await sample()
+  expect(close.maxStep).toBeLessThanOrEqual(1)
+  expect(close.last).toBeLessThan(close.first)
+})

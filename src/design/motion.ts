@@ -19,3 +19,4 @@ export const enterSpring = { type: 'spring', stiffness: 380, damping: 32 } satis
 export const flipSpring = { type: 'spring', stiffness: 240, damping: 24 } satisfies Transition
 export const bouncySpring = { type: 'spring', stiffness: 220, damping: 12 } satisfies Transition
 export const ringSpring = { type: 'spring', stiffness: 60, damping: 18 } satisfies Transition
+export const quickSpring = { type: 'spring', duration: 0.25, bounce: 0 } satisfies Transition
