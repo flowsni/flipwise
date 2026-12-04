@@ -27,7 +27,7 @@ async function startWrittenTest(page: Page) {
   await page.goto('/#/deck/big/test')
   await page.getByLabel('Выбор из вариантов').uncheck()
   await page.getByLabel('Верно / неверно').uncheck()
-  await page.getByRole('button', { name: 'Начать тест' }).click()
+  await page.getByRole('button', { name: 'Начать', exact: true }).click()
 }
 
 function testQuestion(page: Page, index: number, total: number) {
@@ -67,9 +67,9 @@ for (const startAgain of [false, true]) {
     await first.getByRole('textbox').fill('раньше')
     await page.goto('/#/deck/big')
     await page.getByRole('link', { name: 'Начать тест заново' }).click()
-    await expect(page.getByRole('heading', { name: 'Настройка теста' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Тест', exact: true })).toBeVisible()
     if (startAgain) {
-      await page.getByRole('button', { name: 'Начать тест' }).click()
+      await page.getByRole('button', { name: 'Начать', exact: true }).click()
       await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0)
       await page.getByRole('button', { name: 'Завершить тест' }).click()
       await expect(page.getByRole('dialog', { name: 'Без ответа: 20' })).toBeVisible()
@@ -122,7 +122,7 @@ test('skips do not touch card progress or count as mistakes', async ({ page }) =
     await expect(row.getByText('нет ответа')).toBeVisible()
     await expect(row.getByText(`перевод слова ${n}`, { exact: true })).toBeVisible()
   }
-  await expect(rows.getByRole('button', { name: 'Я был прав' })).toHaveCount(1)
+  await expect(rows.getByRole('button', { name: 'Мой ответ верный' })).toHaveCount(1)
   await expect
     .poll(() => readProgress(page))
     .toMatchObject({
@@ -139,13 +139,21 @@ test('skips do not touch card progress or count as mistakes', async ({ page }) =
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0)
 })
 
+test('Test asks min(20, n) questions of the chosen cards', async ({ page }) => {
+  await openApp(page)
+  await seedDeck(page, 'big', 30)
+  await page.goto('/#/deck/big/test')
+  await page.getByRole('button', { name: 'Начать', exact: true }).click()
+  await expect(page.getByRole('group', { name: 'Вопрос 1 из 20' })).toBeVisible()
+})
+
 test('an entirely skipped test requires confirmation and has no mistakes to retry', async ({
   page,
 }) => {
   await openApp(page)
   await seedDeck(page, 'big', 6)
   await page.goto('/#/deck/big/test')
-  await page.getByRole('button', { name: 'Начать тест' }).click()
+  await page.getByRole('button', { name: 'Начать', exact: true }).click()
   const submit = page.getByRole('button', { name: 'Завершить тест' })
   const confirmation = page.getByRole('dialog', { name: 'Без ответа: 6' })
   await submit.click()
@@ -171,7 +179,7 @@ test('an entirely skipped test requires confirmation and has no mistakes to retr
   await expect(page.getByRole('button', { name: 'Перепройти ошибки' })).toBeHidden()
 
   await page.getByRole('button', { name: 'Новый тест' }).click()
-  await page.getByRole('button', { name: 'Начать тест' }).click()
+  await page.getByRole('button', { name: 'Начать', exact: true }).click()
   await expect(testQuestion(page, 1, 6)).toBeVisible()
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0)
 })
@@ -187,7 +195,7 @@ test('a selected blank option survives resuming and scores as answered', async (
   await page.goto('/#/deck/big/test')
   await page.getByLabel('Верно / неверно').uncheck()
   await page.getByLabel('Письменный ответ').uncheck()
-  await page.getByRole('button', { name: 'Начать тест' }).click()
+  await page.getByRole('button', { name: 'Начать', exact: true }).click()
   const blank = page.getByRole('radio', { name: 'пустая сторона', exact: true })
   await page.getByText('пустая сторона', { exact: true }).click()
   await expect(blank).toBeChecked()
@@ -276,7 +284,7 @@ test('Learn with flashcards only: reveal, then «Знаю» advances', async ({ 
   await seedDeck(page, 'big', 10)
   await page.goto('/#/deck/big/learn')
   await page.getByRole('checkbox', { name: 'Карточки' }).check()
-  await page.getByLabel('Выбор ответа').uncheck()
+  await page.getByLabel('Выбор из вариантов').uncheck()
   await page.getByLabel('Письменный ответ').uncheck()
   await page.getByRole('button', { name: 'Начать', exact: true }).click()
   const card = page.getByRole('button', { name: /Перевернуть карточку/ })
@@ -298,7 +306,7 @@ test('switching types in the Learn menu keeps the session; «Заново» toas
   await page.getByRole('button', { name: 'Параметры' }).click()
   const toggle = (name: string) => page.getByRole('menuitemcheckbox', { name }).click()
   await toggle('Карточки')
-  await toggle('Выбор ответа')
+  await toggle('Выбор из вариантов')
   await toggle('Письменный ответ')
   await expect(page.getByRole('button', { name: /Перевернуть карточку/ })).toBeVisible()
   await expect(page.getByText('Начали заново')).toBeHidden()
@@ -328,11 +336,11 @@ const savedResponse = (page: Page) =>
     return req.result?.state.feedback?.response
   })
 
-test('Learn keeps «Неверно» and «Я был прав» across a reload', async ({ page }) => {
+test('Learn keeps «Неверно» and «Мой ответ верный» across a reload', async ({ page }) => {
   await openApp(page)
   await seedDeck(page, 'big', 10)
   await page.goto('/#/deck/big/learn')
-  await page.getByLabel('Выбор ответа').uncheck()
+  await page.getByLabel('Выбор из вариантов').uncheck()
   await page.getByRole('button', { name: 'Начать', exact: true }).click()
   const input = page.getByRole('textbox', { name: 'Введите ответ' })
   await input.fill('zzz')
@@ -342,7 +350,7 @@ test('Learn keeps «Неверно» and «Я был прав» across a reload'
 
   await expect(page.getByRole('status')).toHaveText('Неверно')
   await expect(input).toHaveValue('zzz')
-  await page.getByRole('button', { name: 'Я был прав' }).click()
+  await page.getByRole('button', { name: 'Мой ответ верный' }).click()
   // The answer now counts: the round counter and its bar move together.
   const bar = page.getByRole('progressbar', { name: 'Раунд 1 · 1 из 7' })
   await expect(bar).toHaveAttribute('aria-valuenow', '14')

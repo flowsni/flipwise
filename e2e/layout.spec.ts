@@ -160,7 +160,7 @@ test('Test: Enter moves to the next text field, on the last one it closes the ke
   await page.goto('/#/deck/big/test')
   await page.getByLabel('Выбор из вариантов').uncheck()
   await page.getByLabel('Верно / неверно').uncheck()
-  await page.getByRole('button', { name: 'Начать тест' }).click()
+  await page.getByRole('button', { name: 'Начать', exact: true }).click()
   const fields = page.locator('input[type="text"], input:not([type])')
   await fields.first().waitFor()
   expect(await fields.first().getAttribute('enterkeyhint')).toBe('next')

@@ -59,7 +59,7 @@ flowchart LR
 4. `useStudySession` → `useSavedSession` читает сессию. С `?fresh=1` старая сбрасывается и предлагается «Отменить».
 5. Сессии нет: `learn/LearnSetup.tsx` → выбор набора; `?scope=` важнее запомненного (`useStudyScope`, `study/StudyScopePicker.tsx`).
 6. Старт (`learn/LearnPage.tsx`): `selectStudyCards` → `createLearnState` → `persist` → `saveSession`.
-7. Ответ: `submitAnswer` → `recordAnswer` (прогресс карточки) + `persist` (сессия вместе с `feedback`, поэтому после выхода снова видны вердикт и «Я был прав»).
+7. Ответ: `submitAnswer` → `recordAnswer` (прогресс карточки) + `persist` (сессия вместе с `feedback`, поэтому после выхода снова видны вердикт и «Мой ответ верный»).
 8. Все карточки выучены: `persist` удаляет сессию (`study/useSavedSession.ts`, `persistSession`).
 
 ### Безопасный импорт бэкапа

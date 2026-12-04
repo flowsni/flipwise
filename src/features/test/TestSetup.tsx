@@ -1,4 +1,3 @@
-import { useState } from 'react'
 import type { AnswerSide, Card, Progress } from '@/db'
 import { Button, Checkbox } from '@/design'
 import { AnswerWithPicker } from '@/features/study/AnswerWithPicker'
@@ -28,66 +27,39 @@ export function TestSetup({
   const { scope: savedScope, setScope } = useStudyScope()
   const counts = scopeCounts(cards, progress)
   const scope = usableScope(savedScope, counts)
-  const cardCount = counts[scope]
-  const [count, setCount] = useState(() => defaultQuestionCount(cardCount))
   const types = savedTypes.filter((x) => QUESTION_TYPES.includes(x))
   const toggle = (type: QuestionType, on: boolean) =>
     setSavedTypes(on ? [...new Set([...types, type])] : types.filter((x) => x !== type))
   const labels: Record<QuestionType, string> = {
-    choice: t.test.choice,
+    choice: t.learn.choice,
     truefalse: t.test.truefalse,
-    written: t.test.written,
+    written: t.learn.written,
   }
 
   return (
     <SetupCard
-      title={t.test.setupTitle}
+      title={t.deck.test}
       onSubmit={() => {
         if (!types.length) return
         onStart(
-          { count, types, answerWith },
+          { count: defaultQuestionCount(counts[scope]), types, answerWith },
           selectStudyCards(cards, progress, { scope, limit: 0 }),
         )
       }}
     >
-      <StudyScopePicker
-        counts={counts}
-        scope={scope}
-        onScope={(s) => {
-          setScope(s)
-          setCount(defaultQuestionCount(counts[s]))
-        }}
-      />
-      <div className="flex flex-col gap-2">
-        <label
-          htmlFor="test-count"
-          className="flex items-baseline justify-between text-[0.9375rem] font-medium text-ink-2"
-        >
-          {t.test.count}
-          <span className="text-lg font-semibold text-ink tabular-nums">{count}</span>
-        </label>
-        <input
-          id="test-count"
-          type="range"
-          min={1}
-          max={cardCount}
-          value={count}
-          onChange={(e) => setCount(Number(e.target.value))}
-          className="h-11 w-full cursor-pointer accent-[var(--fw-primary)]"
-        />
-      </div>
+      <StudyScopePicker counts={counts} scope={scope} onScope={setScope} />
       <fieldset className="flex flex-col">
-        <legend className="mb-1 text-[0.9375rem] font-medium text-ink-2">{t.test.types}</legend>
+        <legend className="mb-1 text-[0.9375rem] font-medium text-ink-2">{t.learn.types}</legend>
         {QUESTION_TYPES.map((type) => (
           <Checkbox key={type} checked={types.includes(type)} onChange={(on) => toggle(type, on)}>
             {labels[type]}
           </Checkbox>
         ))}
-        {!types.length && <p className="text-[0.9375rem] text-bad">{t.test.needType}</p>}
+        {!types.length && <p className="text-[0.9375rem] text-bad">{t.learn.needType}</p>}
       </fieldset>
       <AnswerWithPicker value={answerWith} onChange={setAnswerWith} />
       <Button type="submit" variant="primary" size="lg" block disabled={!types.length}>
-        {t.test.start}
+        {t.scope.start}
       </Button>
     </SetupCard>
   )

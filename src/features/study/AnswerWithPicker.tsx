@@ -15,8 +15,8 @@ export function AnswerWithPicker({
       value={value}
       onChange={onChange}
       options={[
-        { value: 'definition', label: t.study.withDefinition },
-        { value: 'term', label: t.study.withTerm },
+        { value: 'definition', label: t.study.definitionSide },
+        { value: 'term', label: t.study.termSide },
       ]}
     />
   )

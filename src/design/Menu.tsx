@@ -42,6 +42,7 @@ export function Menu({
   const buttonRef = useRef<HTMLButtonElement>(null)
   const listRef = useRef<HTMLDivElement>(null)
   const menuId = useId()
+  const hasIcons = sections.some((s) => s.items.some((i) => i.icon))
 
   useEffect(() => {
     if (!open) return
@@ -146,8 +147,10 @@ export function Menu({
                       item.danger ? 'text-bad' : 'text-ink',
                     )}
                   >
-                    {item.icon && (
-                      <span className="text-ink-2 [&>svg]:size-[18px]">{item.icon}</span>
+                    {item.icon ? (
+                      <span className="shrink-0 text-ink-2 [&>svg]:size-[18px]">{item.icon}</span>
+                    ) : (
+                      hasIcons && <span aria-hidden="true" className="w-[18px] shrink-0" />
                     )}
                     <span className="flex-1">{item.label}</span>
                     {item.checked && (

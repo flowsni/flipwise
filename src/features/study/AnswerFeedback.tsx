@@ -60,15 +60,15 @@ export function AnswerFeedback({
           </p>
         </>
       )}
-      {verdict !== 'correct' && (
-        <p className="mt-2" lang={lang}>
-          <span className="text-[0.9375rem] text-ink-2">{t.learn.correctAnswer}: </span>
-          <span className="font-semibold">{answer}</span>
+      {verdict === 'wrong' && response.trim() && (
+        <p className="mt-2 text-[0.9375rem] text-ink-2" lang={lang}>
+          {t.learn.yourAnswer}: <s>{response}</s>
         </p>
       )}
-      {verdict === 'wrong' && response.trim() && (
-        <p className="mt-1 text-[0.9375rem] text-ink-2" lang={lang}>
-          {t.learn.yourAnswer}: <s>{response}</s>
+      {verdict !== 'correct' && (
+        <p className="mt-1" lang={lang}>
+          <span className="text-[0.9375rem] text-ink-2">{t.learn.correctAnswer}: </span>
+          <span className="font-semibold">{answer}</span>
         </p>
       )}
     </motion.div>

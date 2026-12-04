@@ -34,7 +34,7 @@ export function LearnMenu({
         {
           title: t.study.answerWith,
           items: (['definition', 'term'] as const).map((side) => ({
-            label: side === 'definition' ? t.study.withDefinition : t.study.withTerm,
+            label: side === 'definition' ? t.study.definitionSide : t.study.termSide,
             checked: answerWith === side,
             onSelect: () => {
               if (answerWith !== side) onAnswerWith(side)

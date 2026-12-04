@@ -49,7 +49,7 @@ export interface LearnState {
   roundOver: boolean
   /** The current question was answered; feedback is showing and `nextQuestion` must run next. */
   answered?: boolean
-  /** Saved with the session, so leaving the page keeps the verdict and «Я был прав». */
+  /** Saved with the session, so leaving the page keeps the verdict and «Мой ответ верный». */
   feedback?: Feedback
 }
 
@@ -57,7 +57,7 @@ export interface Feedback {
   correct: boolean
   match: MatchResult
   response: string
-  /** State before the answer, for «Я был прав». */
+  /** State before the answer, for «Мой ответ верный». */
   before: LearnState
 }
 
@@ -204,7 +204,7 @@ export function submitAnswer(state: LearnState, response: string, lang?: string)
   return { state: applyResult(state, correct), correct, match }
 }
 
-/** Records a verdict. Also used by «Я был прав» to flip a wrong verdict to correct. */
+/** Records a verdict. Also used by «Мой ответ верный» to flip a wrong verdict to correct. */
 function applyResult(state: LearnState, correct: boolean): LearnState {
   const q = state.current
   if (!q) throw new Error('No active question')
@@ -230,7 +230,7 @@ function applyResult(state: LearnState, correct: boolean): LearnState {
   }
 }
 
-/** Overrides the last wrong verdict («Я был прав»). Call on the state returned by submitAnswer. */
+/** Overrides the last wrong verdict («Мой ответ верный»). Call on the state returned by submitAnswer. */
 export function overrideLastWrong(before: LearnState): LearnState {
   return applyResult(before, true)
 }
