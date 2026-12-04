@@ -46,7 +46,7 @@ export function StudyScopePicker({
   counts: Readonly<Record<StudyScope, number>>
   scope: StudyScope
   onScope: (s: StudyScope) => void
-  /** Leave out to hide the session size (Test has its own question count). */
+  /** Leave out to hide the session size (Test always asks min(20, n)). */
   limit?: StudyLimit
   onLimit?: (l: StudyLimit) => void
 }) {

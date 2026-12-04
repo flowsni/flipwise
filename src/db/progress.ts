@@ -52,7 +52,7 @@ export function recordAnswer(
 }
 
 /**
- * «Я был прав»: an answer already recorded as wrong becomes a correct one. Recording a second
+ * «Мой ответ верный»: an answer already recorded as wrong becomes a correct one. Recording a second
  * answer (`recordAnswer(true)`) would leave the old mistake counted and the word in «Трудные».
  */
 export function overrideWrong(cardId: string, deckId: string, learnStage?: 0 | 1 | 2) {
