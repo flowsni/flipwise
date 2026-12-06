@@ -1,36 +1,85 @@
-import { motion } from 'motion/react'
-import { type RefObject, useEffect, useRef, useState } from 'react'
+import { AnimatePresence } from 'motion/react'
+import { type MouseEvent, useEffect, useRef, useState } from 'react'
 import type { Deck } from '@/db'
-import { Button, cx, Input, Sheet } from '@/design'
+import { Button, cx, Input, Sheet, shortcutsBlocked, useWindowKeydown } from '@/design'
 import { langOf, promptLangOf } from '@/features/study/cards'
-import { SpeakButton } from '@/features/tts/SpeakButton'
 import { t } from '@/i18n/ru'
-import { isAnswered } from './testGenerator'
+import { TestQuestion } from './TestQuestion'
+import { isAnswered, nextUnanswered } from './testGenerator'
 import type { TestState } from './testState'
+
+const PICK_DELAY = 250
 
 export function TestForm({
   deck,
   state,
-  restored,
-  headerRef,
   onChange,
   onSubmit,
 }: {
   deck: Deck
   state: TestState
-  restored: boolean
-  headerRef: RefObject<HTMLElement | null>
   onChange: (answers: Record<string, string>) => void
   onSubmit: () => void
 }) {
+  const { questions, answers } = state
   const answerLang = langOf(deck, state.config.answerWith)
   const promptLang = promptLangOf(deck, state.config.answerWith)
-  const set = (id: string, value: string) => onChange({ ...state.answers, [id]: value })
-  const lastWrittenId = state.questions.findLast((q) => q.type === 'written')?.id
-  const skipped = state.questions.filter((q) => !isAnswered(q, state.answers))
-  const unanswered = skipped.length
+  const [index, setIndex] = useState(
+    () => nextUnanswered(questions, answers, -1) ?? questions.length - 1,
+  )
+  const q = questions[index]!
+  const unanswered = questions.filter((x) => !isAnswered(x, answers)).length
+  const lastWrittenId = questions.findLast((x) => x.type === 'written')?.id
+
   const [confirming, setConfirming] = useState(false)
   const confirmation = useRef<'closed' | 'open' | 'jump-after-close'>('closed')
+  const headingRef = useRef<HTMLHeadingElement>(null)
+  const inputRef = useRef<HTMLInputElement>(null)
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined)
+  const cancelPick = () => clearTimeout(timer.current)
+  useEffect(() => () => clearTimeout(timer.current), [])
+
+  const goNext = () => {
+    cancelPick()
+    const next = nextUnanswered(questions, answers, index)
+    if (next !== null) return setIndex(next)
+    if (unanswered === 0) return onSubmit()
+    confirmation.current = 'open'
+    setConfirming(true)
+  }
+  const goBack = () => {
+    cancelPick()
+    setIndex((i) => Math.max(0, i - 1))
+  }
+  // The pick timer fires after the answer has re-rendered the form: it must see this render's goNext.
+  const latest = useRef({ index, goNext })
+  latest.current = { index, goNext }
+
+  const set = (value: string) => onChange({ ...answers, [q.id]: value })
+  const pick = (value: string) => {
+    set(value)
+    cancelPick()
+    const from = index
+    timer.current = setTimeout(() => {
+      if (latest.current.index === from) latest.current.goNext()
+    }, PICK_DELAY)
+  }
+  const focusQuestion = () => {
+    const target = questions[latest.current.index]?.type === 'written' ? inputRef : headingRef
+    target.current?.focus({ preventScroll: true })
+  }
+  // The question on screen: under mode="wait" the old one stays for its exit after `index` changes.
+  const [shown, setShown] = useState(index)
+  // biome-ignore lint/correctness/useExhaustiveDependencies: focus once per question that appears
+  useEffect(focusQuestion, [shown])
+  // Kept between written questions so iOS doesn't close the keyboard; otherwise only once the new card is in.
+  const fieldMounted =
+    q.type === 'written' && (shown === index || questions[shown]?.type === 'written')
+  // Tapping a button would blur the field and close the keyboard, which a later focus() can't reopen on iOS.
+  const keepField = (e: MouseEvent) => {
+    if (q.type === 'written') e.preventDefault()
+  }
+
   const closeConfirmation = (action?: 'jump' | 'submit') => {
     // The exiting sheet can still receive input until its animation finishes.
     if (confirmation.current !== 'open') return
@@ -38,171 +87,107 @@ export function TestForm({
     setConfirming(false)
     if (action === 'submit') onSubmit()
   }
-  const formRef = useRef<HTMLFormElement>(null)
-  const firstSkippedId = skipped[0]?.id
-  const goToFirstUnanswered = () => {
-    const group = formRef.current?.querySelector<HTMLFieldSetElement>('[data-first-unanswered]')
-    if (!group) return
-    group.focus({ preventScroll: true })
-    const headerBottom = headerRef.current?.getBoundingClientRect().bottom ?? 0
-    const available = (window.visualViewport?.height ?? window.innerHeight) - headerBottom
-    group.style.scrollMarginTop = `${headerBottom}px`
-    // "nearest" can show the bottom of a tall question when jumping back up.
-    group.scrollIntoView({ block: group.offsetHeight > available ? 'start' : 'nearest' })
-  }
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: jump once per restored form, never on answer edits
-  useEffect(() => {
-    if (!restored) return
-    const frame = requestAnimationFrame(goToFirstUnanswered)
-    return () => cancelAnimationFrame(frame)
-  }, [])
+  // 1–4 / 1–2 pick an option, Enter moves on. Arrows and space inside the radio group only select.
+  useWindowKeydown((e) => {
+    // Keys during the swap would answer a question that isn't on screen yet.
+    if (confirming || shown !== index || e.repeat || e.metaKey || e.ctrlKey || e.altKey) return
+    // shortcutsBlocked() ignores every input, and the options are radio inputs.
+    const onRadio = e.target instanceof HTMLInputElement && e.target.type === 'radio'
+    if (
+      onRadio
+        ? e.defaultPrevented || document.querySelector('[role="dialog"]')
+        : shortcutsBlocked(e)
+    )
+      return
+    if (e.key === 'Enter') {
+      e.preventDefault()
+      goNext()
+      return
+    }
+    if (q.type === 'written') return
+    const values = q.type === 'choice' ? q.options : ['true', 'false']
+    const value = values?.[Number(e.key) - 1]
+    if (value !== undefined) pick(value)
+  })
 
   return (
     <form
-      ref={formRef}
       onSubmit={(e) => {
         e.preventDefault()
-        if (unanswered) {
-          confirmation.current = 'open'
-          setConfirming(true)
-          return
-        }
-        onSubmit()
+        goNext()
       }}
-      className="flex flex-col gap-4"
+      className="flex flex-1 flex-col gap-6"
     >
-      {state.questions.map((q, i) => (
-        <motion.fieldset
-          key={q.id}
-          data-first-unanswered={q.id === firstSkippedId ? '' : undefined}
-          tabIndex={-1}
-          initial={restored ? false : { opacity: 0, y: 14 }}
-          animate={{ opacity: 1, y: 0, transition: { delay: Math.min(i, 6) * 0.04 } }}
-          className="raised flex flex-col gap-4 rounded-[1.5rem] p-5"
-        >
-          <legend className="sr-only">{t.test.questionN(i + 1, state.questions.length)}</legend>
-          <div className="flex items-center justify-between text-[0.8125rem] font-semibold tracking-wider text-ink-3 uppercase">
-            <span aria-hidden="true">{t.test.questionN(i + 1, state.questions.length)}</span>
-            <SpeakButton text={q.prompt} lang={promptLang} className="-my-2 -mr-2" />
-          </div>
-          <p
-            lang={promptLang}
-            className="text-xl leading-snug font-semibold wrap-anywhere sm:text-2xl"
-          >
-            {q.prompt}
-          </p>
+      {/* biome-ignore lint/a11y/useSemanticElements: Chrome won't let <fieldset> children flex-grow, and the options belong at the bottom */}
+      <div
+        role="group"
+        aria-label={t.test.questionN(index + 1, questions.length)}
+        // Written: the buttons follow the field instead of the screen bottom, which the keyboard covers.
+        className={cx('flex flex-col gap-3', q.type !== 'written' && 'flex-1')}
+      >
+        <AnimatePresence mode="wait" initial={false}>
+          <TestQuestion
+            key={q.id}
+            question={q}
+            index={index}
+            total={questions.length}
+            answer={answers[q.id]}
+            promptLang={promptLang}
+            answerLang={answerLang}
+            headingRef={headingRef}
+            onAnswer={set}
+            onPick={pick}
+            onShown={() => setShown(index)}
+          />
+        </AnimatePresence>
+        {fieldMounted && (
+          <Input
+            ref={inputRef}
+            value={answers[q.id] ?? ''}
+            onChange={(e) => set(e.target.value)}
+            lang={answerLang}
+            placeholder={t.learn.answerPlaceholder}
+            aria-label={`${t.test.questionN(index + 1, questions.length)}: ${q.prompt}`}
+            autoComplete="off"
+            autoCapitalize="off"
+            autoCorrect="off"
+            enterKeyHint={q.id === lastWrittenId ? 'done' : 'next'}
+            spellCheck={false}
+            // A held Enter would skip a question per repeat.
+            onKeyDown={(e) => e.key === 'Enter' && e.repeat && e.preventDefault()}
+            className="h-14 text-lg"
+          />
+        )}
+      </div>
 
-          {q.type === 'choice' && (
-            <div className="grid gap-2 sm:grid-cols-2">
-              {q.options?.map((option) => (
-                <OptionRadio
-                  key={option}
-                  name={q.id}
-                  value={option}
-                  checked={state.answers[q.id] === option}
-                  onChange={() => set(q.id, option)}
-                  lang={option.trim() ? answerLang : undefined}
-                >
-                  {option.trim() || t.test.blankSide}
-                </OptionRadio>
-              ))}
-            </div>
-          )}
-
-          {q.type === 'truefalse' && (
-            <>
-              <p
-                lang={answerLang}
-                className="-mt-2 rounded-xl bg-surface-2 px-4 py-3 text-lg wrap-anywhere"
-              >
-                {q.shown}
-              </p>
-              <p className="text-[0.9375rem] text-ink-2">{t.test.isThisRight}</p>
-              <div className="grid grid-cols-2 gap-2">
-                <OptionRadio
-                  name={q.id}
-                  value="true"
-                  checked={state.answers[q.id] === 'true'}
-                  onChange={() => set(q.id, 'true')}
-                >
-                  {t.test.true}
-                </OptionRadio>
-                <OptionRadio
-                  name={q.id}
-                  value="false"
-                  checked={state.answers[q.id] === 'false'}
-                  onChange={() => set(q.id, 'false')}
-                >
-                  {t.test.false}
-                </OptionRadio>
-              </div>
-            </>
-          )}
-
-          {q.type === 'written' && (
-            <Input
-              value={state.answers[q.id] ?? ''}
-              onChange={(e) => set(q.id, e.target.value)}
-              lang={answerLang}
-              placeholder={t.learn.answerPlaceholder}
-              aria-label={`${t.test.questionN(i + 1, state.questions.length)}: ${q.prompt}`}
-              autoComplete="off"
-              autoCapitalize="off"
-              autoCorrect="off"
-              enterKeyHint={q.id === lastWrittenId ? 'done' : 'next'}
-              spellCheck={false}
-              onKeyDown={(e) => {
-                // Enter moves on instead of submitting the whole test.
-                if (e.key !== 'Enter') return
-                e.preventDefault()
-                const current = e.currentTarget
-                const fields = [
-                  ...(current.form?.querySelectorAll<HTMLInputElement>(
-                    'input:not([type="radio"])',
-                  ) ?? []),
-                ]
-                // First text field after this one in document order.
-                const next = fields.find(
-                  (el) => current.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING,
-                )
-                if (!next) return current.blur()
-                // Plain focus() scrolls the field to the keyboard edge; centre it ourselves.
-                next.focus({ preventScroll: true })
-                next.scrollIntoView({ block: 'center' })
-              }}
-              className="h-12"
-            />
-          )}
-        </motion.fieldset>
-      ))}
-      <div className="my-4 flex flex-col gap-2">
-        <p role="status" className="sr-only">
-          {t.test.unanswered(unanswered)}
-        </p>
-        {unanswered > 0 && (
-          <Button
-            type="button"
-            variant="soft"
-            size="sm"
-            className="self-center"
-            onClick={goToFirstUnanswered}
-          >
-            {t.test.unanswered(unanswered)}
+      <div className="mb-4 flex gap-3">
+        {index > 0 && (
+          <Button variant="ghost" size="lg" onMouseDown={keepField} onClick={goBack}>
+            {t.app.back}
           </Button>
         )}
-        <Button type="submit" variant="primary" size="lg" block>
-          {t.test.submit}
+        <Button
+          type="submit"
+          variant="primary"
+          size="lg"
+          className="flex-1"
+          onMouseDown={keepField}
+        >
+          {isAnswered(q, answers) ? t.test.next : t.test.skip}
         </Button>
       </div>
+
       <Sheet
         open={confirming}
         onClose={() => closeConfirmation()}
         onExitComplete={() => {
           if (confirmation.current !== 'jump-after-close') return
           confirmation.current = 'closed'
-          // Wait for the sheet to remove inert and restore the old focus.
-          requestAnimationFrame(goToFirstUnanswered)
+          const first = nextUnanswered(questions, answers, -1)
+          if (first !== null) setIndex(first)
+          // Wait for the sheet to remove inert and restore the old focus; a new question focuses itself.
+          requestAnimationFrame(focusQuestion)
         }}
         title={t.test.unanswered(unanswered)}
         footer={
@@ -219,49 +204,5 @@ export function TestForm({
         <p className="text-ink-2">{t.test.skipsAffectScore}</p>
       </Sheet>
     </form>
-  )
-}
-
-function OptionRadio({
-  name,
-  value,
-  checked,
-  onChange,
-  lang,
-  children,
-}: {
-  name: string
-  value: string
-  checked: boolean
-  onChange: () => void
-  lang?: string
-  children: React.ReactNode
-}) {
-  return (
-    <label
-      lang={lang}
-      className={cx(
-        'flex min-h-14 cursor-pointer items-center gap-3 rounded-xl border-2 px-4 py-2.5 transition-colors has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-plum',
-        checked ? 'border-plum bg-plum-soft dark:border-sun' : 'border-line hover:bg-surface-2',
-      )}
-    >
-      <input
-        type="radio"
-        name={name}
-        value={value}
-        checked={checked}
-        onChange={onChange}
-        className="sr-only"
-      />
-      <span
-        className={cx(
-          'grid size-5 shrink-0 place-items-center rounded-full border-2',
-          checked ? 'border-plum bg-plum dark:border-sun dark:bg-sun' : 'border-ink-3',
-        )}
-      >
-        {checked && <span className="size-2 rounded-full bg-surface" />}
-      </span>
-      <span className="wrap-anywhere">{children}</span>
-    </label>
   )
 }

@@ -1,4 +1,4 @@
-import { expect, type Locator, type Page, test } from '@playwright/test'
+import { expect, type Page, test } from '@playwright/test'
 import { openApp, seedDeck } from './helpers'
 
 test('a wrong choice in Learn does not move the options', async ({ page }) => {
@@ -56,31 +56,36 @@ function readProgress(page: Page) {
   })
 }
 
+/** Waits until question `index` has replaced the leaving one and returns its prompt. */
+async function shownPrompt(page: Page, index: number, total: number) {
+  const heading = page.locator('h2[lang="en"]')
+  await expect(heading).toHaveCount(1)
+  await expect(heading).toHaveText(new RegExp(`^Вопрос ${index} из ${total}: `))
+  return ((await heading.textContent()) ?? '').replace(/^Вопрос \d+ из \d+: /, '')
+}
+
 for (const startAgain of [false, true]) {
   test(`«Заново» can be undone from ${startAgain ? 'a new test' : 'setup'}`, async ({ page }) => {
     await openApp(page)
     await seedDeck(page, 'big', 20)
     await startWrittenTest(page)
-    const first = testQuestion(page, 1, 20)
-    const second = testQuestion(page, 2, 20)
-    const firstPrompt = await first.locator('p[lang="en"]').textContent()
-    await first.getByRole('textbox').fill('раньше')
+    const field = page.getByRole('textbox')
+    const firstPrompt = await shownPrompt(page, 1, 20)
+    await field.fill('раньше')
     await page.goto('/#/deck/big')
     await page.getByRole('link', { name: 'Начать тест заново' }).click()
     await expect(page.getByRole('heading', { name: 'Тест', exact: true })).toBeVisible()
     if (startAgain) {
       await page.getByRole('button', { name: 'Начать', exact: true }).click()
-      await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0)
-      await page.getByRole('button', { name: 'Завершить тест' }).click()
-      await expect(page.getByRole('dialog', { name: 'Без ответа: 20' })).toBeVisible()
+      await shownPrompt(page, 1, 20)
     }
     await page.getByRole('button', { name: 'Отменить' }).click()
-    await expect(first.getByRole('textbox')).toHaveValue('раньше')
-    await expect(first.locator('p[lang="en"]')).toHaveText(firstPrompt ?? '')
-    await expect(second).toBeFocused()
+    await expect(testQuestion(page, 2, 20)).toBeVisible()
+    await expect(field).toHaveValue('')
+    await page.getByRole('button', { name: 'Назад', exact: true }).click()
+    expect(await shownPrompt(page, 1, 20)).toBe(firstPrompt)
+    await expect(field).toHaveValue('раньше')
     await expect(page.getByRole('dialog')).toBeHidden()
-    await expect(page.getByRole('button', { name: 'Без ответа: 19' })).toBeAttached()
-    await expect(page.getByRole('button', { name: 'Завершить тест' })).toBeAttached()
   })
 }
 
@@ -88,19 +93,23 @@ test('skips do not touch card progress or count as mistakes', async ({ page }) =
   await openApp(page)
   await seedDeck(page, 'big', 10)
   await startWrittenTest(page)
-  const question = (n: number) =>
-    page.locator('form fieldset').filter({
-      has: page.getByText(`word number ${n}`, { exact: true }),
-    })
   const before = await readProgress(page)
   expect(before.big0).toBeDefined()
   expect(before.big1).toBeUndefined()
-  const prompts = await page.locator('form fieldset p[lang="en"]').allTextContents()
-  await question(1).getByRole('textbox').fill('   ')
-  await question(2).getByRole('textbox').fill('перевод слова 2')
-  await question(3).getByRole('textbox').fill('перевдо слова 3')
-  await question(4).getByRole('textbox').fill('zzz')
-  await page.getByRole('button', { name: 'Завершить тест' }).click()
+  const typed: Record<string, string> = {
+    'word number 1': '   ',
+    'word number 2': 'перевод слова 2',
+    'word number 3': 'перевдо слова 3',
+    'word number 4': 'zzz',
+  }
+  const prompts: string[] = []
+  for (let i = 1; i <= 10; i++) {
+    const prompt = await shownPrompt(page, i, 10)
+    prompts.push(prompt)
+    if (typed[prompt]) await page.getByRole('textbox').fill(typed[prompt])
+    await page.getByRole('textbox').press('Enter')
+  }
+  await page.getByRole('dialog', { name: 'Без ответа: 7' }).waitFor()
   await page.getByRole('button', { name: 'Всё равно завершить' }).click()
   await expect(page.getByText('2 из 10 верно')).toBeVisible()
   await expect(page.getByText('20%', { exact: true })).toBeVisible()
@@ -135,7 +144,7 @@ test('skips do not touch card progress or count as mistakes', async ({ page }) =
   expect(after.big1).toBeUndefined()
 
   await page.getByRole('button', { name: 'Перепройти ошибки' }).click()
-  await expect(page.locator('form fieldset p[lang="en"]')).toHaveText(['word number 4'])
+  expect(await shownPrompt(page, 1, 1)).toBe('word number 4')
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0)
 })
 
@@ -154,21 +163,34 @@ test('an entirely skipped test requires confirmation and has no mistakes to retr
   await seedDeck(page, 'big', 6)
   await page.goto('/#/deck/big/test')
   await page.getByRole('button', { name: 'Начать', exact: true }).click()
-  const submit = page.getByRole('button', { name: 'Завершить тест' })
+  const skip = page.getByRole('button', { name: 'Пропустить' })
   const confirmation = page.getByRole('dialog', { name: 'Без ответа: 6' })
-  await submit.click()
+  const skipAll = async () => {
+    for (let i = 1; i <= 6; i++) {
+      await shownPrompt(page, i, 6)
+      await skip.click()
+    }
+  }
+  await skipAll()
   await expect(confirmation).toBeVisible()
   await expect(
     confirmation.getByText('Итоговый процент учитывает все вопросы, включая пропущенные.'),
   ).toBeVisible()
   await expect(confirmation.getByRole('button', { name: 'Ответить на вопросы' })).toBeFocused()
   await page.keyboard.press('Escape')
-  await page.keyboard.press('Tab')
-  await page.keyboard.press('Enter')
   await expect(confirmation).toBeHidden()
-  await expect(submit).toBeFocused()
-  await expect(page.getByRole('heading', { name: 'Результат' })).toBeHidden()
-  await submit.click()
+  // A tap on «Пропустить» keeps a written answer's field focused, so the sheet returns focus there.
+  const field = page.getByRole('textbox')
+  await expect((await field.count()) ? field : skip).toBeFocused()
+  await skip.click()
+  await confirmation.getByRole('button', { name: 'Ответить на вопросы' }).click()
+  await expect(confirmation).toBeHidden()
+  await shownPrompt(page, 1, 6)
+  await expect(
+    (await field.count()) ? field : page.getByRole('heading', { name: /^Вопрос 1 из 6: / }),
+  ).toBeFocused()
+
+  await skipAll()
   await confirmation.getByRole('button', { name: 'Всё равно завершить' }).click()
   await expect(page.getByRole('heading', { name: 'Результат' })).toBeFocused()
   await expect(page.getByText('0 из 6 верно')).toBeVisible()
@@ -196,87 +218,113 @@ test('a selected blank option survives resuming and scores as answered', async (
   await page.getByLabel('Верно / неверно').uncheck()
   await page.getByLabel('Письменный ответ').uncheck()
   await page.getByRole('button', { name: 'Начать', exact: true }).click()
+  if ((await shownPrompt(page, 1, 2)) !== 'word number 0') {
+    await page.getByRole('button', { name: 'Пропустить' }).click()
+    await shownPrompt(page, 2, 2)
+  }
+  // Space selects without moving on, so the test can be left with the blank picked.
   const blank = page.getByRole('radio', { name: 'пустая сторона', exact: true })
-  await page.getByText('пустая сторона', { exact: true }).click()
+  await blank.focus()
+  await page.keyboard.press('Space')
   await expect(blank).toBeChecked()
   await page.getByRole('button', { name: 'Закрыть', exact: true }).click()
   await page.getByRole('link', { name: 'Продолжить', exact: true }).click()
-  await expect(blank).toBeChecked()
-  await expect(page.getByRole('button', { name: 'Без ответа: 1' })).toBeVisible()
-  await page
-    .locator('form fieldset')
-    .filter({ hasText: 'word number 1' })
-    .getByText('перевод слова 1', { exact: true })
-    .click()
-  await page.getByRole('button', { name: 'Завершить тест' }).click()
+  await expect(page.getByText('1 из 2', { exact: true })).toBeVisible()
+  await expect(page.locator('h2[lang="en"]')).toHaveText(/word number 1$/)
+  await page.getByText('перевод слова 1', { exact: true }).click()
   await expect(page.getByText('2 из 2 верно')).toBeVisible()
   await expect(page.getByText('пустая сторона', { exact: true })).toBeVisible()
 })
 
-test('jumping to the last unanswered question leaves no extra space under the form', async ({
+test('resuming opens the first unanswered question; «Ответить на вопросы» returns to it', async ({
   page,
 }) => {
-  await page.setViewportSize({ width: 1280, height: 900 })
   await openApp(page)
-  await seedDeck(page, 'big', 6)
+  await seedDeck(page, 'big', 20)
   await startWrittenTest(page)
-  for (let position = 1; position < 6; position++) {
-    await testQuestion(page, position, 6).getByRole('textbox').fill('ответ')
-  }
-  const counter = page.getByRole('button', { name: 'Без ответа: 1' })
-  const last = testQuestion(page, 6, 6)
-  const pageHeight = () => page.evaluate(() => document.documentElement.scrollHeight)
-  const originalHeight = await pageHeight()
-  await counter.click()
-  await expect(last).toBeFocused()
-  await expect(last).toBeInViewport({ ratio: 1 })
-  expect(await pageHeight()).toBe(originalHeight)
-
-  await last.getByRole('textbox').fill('ответ')
-  await expect(counter).toBeHidden()
-  const submit = page.getByRole('button', { name: 'Завершить тест' })
-  const footerGap = await submit.evaluate(
-    (el) => document.documentElement.scrollHeight - (el.getBoundingClientRect().bottom + scrollY),
-  )
-  expect(footerGap).toBeLessThanOrEqual(34)
-})
-
-test('resuming and returning from confirmation focus the first tall unanswered question below the header', async ({
-  page,
-}) => {
-  const expectQuestionBelowHeader = async (group: Locator) => {
-    await expect(group).toBeFocused()
-    await expect
-      .poll(() =>
-        group.evaluate((el) => {
-          const { top, height } = el.getBoundingClientRect()
-          const barBottom = document.querySelector('header')!.getBoundingClientRect().bottom
-          return height > window.innerHeight - barBottom && Math.abs(top - barBottom) <= 2
-        }),
-      )
-      .toBe(true)
-  }
-
-  await page.setViewportSize({ width: 375, height: 600 })
-  await openApp(page)
-  await seedDeck(page, 'big', 20, 'A long prompt to practice reading. '.repeat(24).trim())
-  await startWrittenTest(page)
-  const first = testQuestion(page, 1, 20)
-  const second = testQuestion(page, 2, 20)
-  const third = testQuestion(page, 3, 20)
-  await first.getByRole('textbox').fill('сохранённый ответ')
+  const field = page.getByRole('textbox')
+  await shownPrompt(page, 1, 20)
+  await field.fill('сохранённый ответ')
   await page.goto('/#/deck/big')
   await page.getByRole('link', { name: 'Продолжить', exact: true }).click()
-  await expect(first.getByRole('textbox')).toHaveValue('сохранённый ответ')
-  await expectQuestionBelowHeader(second)
+  await shownPrompt(page, 2, 20)
+  await expect(field).toBeFocused()
 
-  await second.getByRole('textbox').fill('ещё ответ')
-  await page.getByRole('button', { name: 'Завершить тест' }).click()
+  await field.fill('ещё ответ')
+  for (let i = 2; i <= 20; i++) {
+    await shownPrompt(page, i, 20)
+    await field.press('Enter')
+  }
   const confirmation = page.getByRole('dialog', { name: 'Без ответа: 18' })
   await confirmation.getByRole('button', { name: 'Ответить на вопросы' }).click()
   await expect(confirmation).toBeHidden()
-  await expect(page.getByRole('button', { name: 'Завершить тест' })).toBeAttached()
-  await expectQuestionBelowHeader(third)
+  await shownPrompt(page, 3, 20)
+  await expect(field).toBeFocused()
+  await page.getByRole('button', { name: 'Назад', exact: true }).click()
+  await page.getByRole('button', { name: 'Назад', exact: true }).click()
+  await shownPrompt(page, 1, 20)
+  await expect(field).toHaveValue('сохранённый ответ')
+})
+
+test.describe('Test choices', () => {
+  async function startChoiceTest(page: Page) {
+    await openApp(page)
+    await seedDeck(page, 'big', 6)
+    await page.goto('/#/deck/big/test')
+    await page.getByLabel('Верно / неверно').uncheck()
+    await page.getByLabel('Письменный ответ').uncheck()
+    await page.getByRole('button', { name: 'Начать', exact: true }).click()
+    await shownPrompt(page, 1, 6)
+  }
+  const options = (page: Page) => page.locator('label:has(input[type="radio"])')
+
+  test('a second tap or key during the swap does not answer the next question', async ({
+    page,
+  }) => {
+    await startChoiceTest(page)
+    const box = (await options(page).first().boundingBox())!
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2)
+    // The second tap lands after the pick delay, while question 1 is leaving.
+    await page.waitForTimeout(300)
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2)
+    await page.keyboard.press('1')
+    await shownPrompt(page, 2, 6)
+    await page.waitForTimeout(600) // longer than the 250 ms pick delay and the question swap
+    await expect(page.locator('h2[lang="en"]')).toHaveText(/^Вопрос 2 из 6/)
+    await expect(page.getByText('1 из 6', { exact: true })).toBeVisible()
+    await expect(page.getByRole('radio', { checked: true })).toHaveCount(0)
+  })
+
+  test('arrows in the options only select; Enter moves on', async ({ page }) => {
+    await startChoiceTest(page)
+    await page.keyboard.press('Tab')
+    await page.keyboard.press('ArrowDown')
+    await page.waitForTimeout(600)
+    await expect(page.locator('h2[lang="en"]')).toHaveText(/^Вопрос 1 из 6/)
+    await expect(page.getByRole('radio').nth(1)).toBeChecked()
+    await page.keyboard.press('Enter')
+    await shownPrompt(page, 2, 6)
+    await page.keyboard.press('3')
+    await shownPrompt(page, 3, 6)
+    await expect(page.getByText('2 из 6', { exact: true })).toBeVisible()
+  })
+
+  test('«Назад» shows the answer and lets it be changed', async ({ page }) => {
+    await startChoiceTest(page)
+    const back = page.getByRole('button', { name: 'Назад', exact: true })
+    await expect(back).toBeHidden()
+    await options(page).nth(0).click()
+    await shownPrompt(page, 2, 6)
+    await back.click()
+    await shownPrompt(page, 1, 6)
+    await expect(page.getByRole('radio').nth(0)).toBeChecked()
+    await expect(page.getByRole('button', { name: 'Далее' })).toBeVisible()
+    await options(page).nth(1).click()
+    await shownPrompt(page, 2, 6)
+    await back.click()
+    await shownPrompt(page, 1, 6)
+    await expect(page.getByRole('radio').nth(1)).toBeChecked()
+  })
 })
 
 test('Learn with flashcards only: reveal, then «Знаю» advances', async ({ page }) => {
