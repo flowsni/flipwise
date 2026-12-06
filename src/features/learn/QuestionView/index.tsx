@@ -13,6 +13,9 @@ import { WrittenAnswer } from './WrittenAnswer'
 // A flashcard answer is the user's own call, so there is no verdict to read before moving on.
 const CONTINUE_DELAY = { flashcard: 250, choice: 750, written: 950 }
 
+// On 375×812 a 4th option with a long text falls below the fold, so the choice screen is compacted.
+const LONG_OPTION = 80
+
 const LABELS = {
   choice: t.learn.chooseAnswer,
   written: t.learn.typeAnswer,
@@ -44,20 +47,25 @@ export function QuestionView({
 
   // A flashcard is graded by the user, who has just seen the answer: no shake, nothing to read.
   const flashcard = question.kind === 'flashcard'
+  const longOptions =
+    question.kind === 'choice' && !!question.options?.some((o) => o.length > LONG_OPTION)
   const autoContinue =
     !!feedback && (flashcard || (feedback.correct && feedback.match.verdict === 'correct'))
 
   // Wrong → shake; correct choice or any flashcard answer → quick auto-advance.
   useEffect(() => {
     if (!feedback) return
-    if (!feedback.correct && !flashcard && !reduce && scope.current) {
-      animate(scope.current, { x: [0, -12, 12, -8, 8, -3, 0] }, { duration: 0.45 })
+    // An element, not a selector string: in dev Motion throws if the selector matches nothing.
+    const target = scope.current?.querySelector('[data-shake]')
+    if (!feedback.correct && !flashcard && !reduce && target) {
+      animate(target, { x: [0, -6, 6, -4, 4, 0] }, { duration: 0.3 })
     }
     if (autoContinue) {
       const timer = setTimeout(onContinue, CONTINUE_DELAY[question.kind])
       return () => clearTimeout(timer)
     }
-    continueRef.current?.focus()
+    // preventScroll: focusing the button below the fold must not scroll the question under the bar.
+    continueRef.current?.focus({ preventScroll: true })
   }, [feedback, autoContinue, flashcard, animate, scope, reduce, onContinue, question.kind])
 
   // 1–4 pick an option; Enter continues after feedback.
@@ -84,9 +92,10 @@ export function QuestionView({
       {question.kind !== 'flashcard' && (
         <div
           className={cx(
-            'raised relative flex min-h-44 flex-col rounded-[1.75rem] p-5 sm:min-h-52 sm:p-7',
+            'raised relative flex flex-col rounded-[1.75rem] p-5 sm:min-h-52 sm:p-7',
+            !longOptions && 'min-h-44',
             // Phones: the question takes the top, the options sit in the thumb zone below.
-            question.kind === 'choice' && 'flex-1 sm:flex-none',
+            question.kind === 'choice' && !longOptions && 'flex-1 sm:flex-none',
           )}
         >
           <div className="flex items-center justify-between">
@@ -138,6 +147,7 @@ export function QuestionView({
             question={question}
             feedback={feedback}
             answerLang={answerLang}
+            longOptions={longOptions}
             onAnswer={onAnswer}
           />
         ) : (
@@ -202,7 +212,7 @@ function PickedMeaning({
   const meaning = translate(picked)
   if (!picked || !meaning) return null
   return (
-    <p className="text-ink-2">
+    <p className="line-clamp-2 text-ink-2">
       <span lang={lang}>{picked}</span> — {meaning}
     </p>
   )

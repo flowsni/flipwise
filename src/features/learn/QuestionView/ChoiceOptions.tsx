@@ -1,5 +1,5 @@
 import { motion, useReducedMotion } from 'motion/react'
-import { cx, IconCheck } from '@/design'
+import { cx, IconCheck, IconX } from '@/design'
 import type { Feedback, LearnState } from '@/features/learn/learnEngine'
 import { t } from '@/i18n/ru'
 
@@ -7,11 +7,13 @@ export function ChoiceOptions({
   question,
   feedback,
   answerLang,
+  longOptions,
   onAnswer,
 }: {
   question: NonNullable<LearnState['current']>
   feedback: Feedback | null
   answerLang: string
+  longOptions: boolean
   onAnswer: (response: string) => void
 }) {
   const reduce = useReducedMotion()
@@ -34,8 +36,10 @@ export function ChoiceOptions({
             }
             transition={{ duration: 0.35 }}
             lang={answerLang}
+            data-shake={state === 'wrong' ? '' : undefined}
             className={cx(
-              'flex min-h-16 items-center gap-3 rounded-2xl border-2 px-4 py-3 text-left text-[1.05rem] font-medium transition-colors',
+              'flex min-h-16 items-center gap-3 rounded-2xl border-2 px-4 py-3 text-left font-medium transition-colors',
+              longOptions ? 'text-base leading-snug' : 'text-[1.05rem]',
               state === 'idle' && 'raised border-transparent hover:border-line',
               state === 'right' && 'border-good bg-good-soft',
               state === 'wrong' && 'border-bad bg-bad-soft',
@@ -46,12 +50,20 @@ export function ChoiceOptions({
               className={cx(
                 'size-7 shrink-0 place-items-center rounded-lg text-[0.9375rem] font-semibold',
                 // The 1–4 hints only make sense where there is a keyboard.
-                state === 'right'
-                  ? 'grid bg-good text-white'
-                  : 'hidden bg-surface-2 text-ink-2 fine:grid',
+                state === 'right' && 'grid bg-good text-white',
+                state === 'wrong' && 'grid bg-bad text-white',
+                state !== 'right' &&
+                  state !== 'wrong' &&
+                  'hidden bg-surface-2 text-ink-2 fine:grid',
               )}
             >
-              {state === 'right' ? <IconCheck size={16} strokeWidth={3} /> : i + 1}
+              {state === 'right' ? (
+                <IconCheck size={16} strokeWidth={3} />
+              ) : state === 'wrong' ? (
+                <IconX size={16} strokeWidth={3} />
+              ) : (
+                i + 1
+              )}
             </span>
             <span className="wrap-anywhere">{option}</span>
           </motion.button>
