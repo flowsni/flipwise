@@ -10,6 +10,8 @@ const PORT = 4173
 export default defineConfig({
   testDir: 'e2e',
   fullyParallel: true,
+  // Parallel browsers share the CPU and timing-sensitive specs flake; a spec alone never did.
+  workers: 1,
   reporter: 'list',
   use: { baseURL: `http://localhost:${PORT}/` },
   webServer: {

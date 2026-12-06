@@ -10,6 +10,8 @@ is already taken (stop that `vite preview` first).
 | `npm run e2e:perf`         | Timings at 4× CPU on 250- and 600-card decks (Chrome only; limits are loose, machine-dependent) |
 | `E2E_WEBKIT=1 npm run e2e` | Same behaviour checks in Safari's engine. First `npx playwright install webkit`                 |
 
+Specs run one at a time (`workers: 1`): in parallel they share the CPU and timing-based checks flake. A full run takes ~2 min plus the build.
+
 Chrome is the system one (`channel: 'chrome'`); nothing else is downloaded. Not part of CI
 (`npm run check && typecheck && test && build` stays the gate); run `e2e` before opening a PR that
 touches navigation, routing, list rendering or `vite.config.ts`.
