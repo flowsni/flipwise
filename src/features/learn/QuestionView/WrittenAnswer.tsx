@@ -31,6 +31,7 @@ export function WrittenAnswer({
         onChange={(e) => setText(e.target.value)}
         disabled={!!feedback}
         lang={answerLang}
+        data-shake={feedback && !feedback.correct ? '' : undefined}
         placeholder={t.learn.answerPlaceholder}
         aria-label={t.learn.typeAnswer}
         autoComplete="off"

@@ -442,3 +442,48 @@ for (const width of [375, 430]) {
     expect(clipped).toBe(0)
   })
 }
+
+test('a long option does not push the question under the bar', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 })
+  await openApp(page)
+  await seedDeck(page, 'long', 4)
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve) => {
+        const req = indexedDB.open('flipwise')
+        req.onsuccess = () => {
+          const tx = req.result.transaction('cards', 'readwrite')
+          const store = tx.objectStore('cards')
+          store.get('long0').onsuccess = (e) => {
+            const card = (e.target as IDBRequest).result
+            store.put({ ...card, definition: `${'д'.repeat(110)} ${'д'.repeat(109)}` })
+          }
+          tx.oncomplete = () => resolve()
+        }
+      }),
+  )
+  await page.reload()
+  await page.goto('/#/deck/long/learn')
+  await page.getByLabel('Письменный ответ').uncheck()
+  await page.getByRole('button', { name: 'Начать', exact: true }).click()
+  const options = page.locator('fieldset button')
+  await options.first().waitFor()
+  await page.waitForTimeout(600)
+  for (let i = 0; i < 4; i++) await expect(options.nth(i)).toBeInViewport({ ratio: 1 })
+  const tops = () =>
+    options.evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().top)))
+  const before = await tops()
+  // Card 0 has the long definition; the others are «перевод слова N». Click the shortest wrong one.
+  const prompt = (await page.locator('p[lang="en"]').first().textContent())?.trim() ?? ''
+  const n = prompt.split(' ').at(-1)
+  const texts = (await options.allTextContents()).map((x) => x.trim())
+  const right = texts.find((x) => (n === '0' ? x.length > 200 : x.endsWith(`перевод слова ${n}`)))
+  const wrongIdx = texts.indexOf(
+    texts.filter((x) => x !== right).sort((x, y) => x.length - y.length)[0] ?? '',
+  )
+  await options.nth(wrongIdx).click()
+  await expect(page.getByRole('status')).toHaveText('Неверно')
+  await page.waitForTimeout(600)
+  expect(await page.evaluate(() => scrollY)).toBe(0)
+  expect(await tops()).toEqual(before)
+})

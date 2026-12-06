@@ -28,10 +28,10 @@ afterAll(() => {
 })
 afterEach(cleanup)
 
-function view(feedback: Feedback | null, onContinue = vi.fn()) {
+function view(feedback: Feedback | null, onContinue = vi.fn(), q = question) {
   render(
     <QuestionView
-      question={question}
+      question={q}
       promptLang="en"
       answerLang="ru"
       feedback={feedback}
@@ -71,5 +71,22 @@ describe('QuestionView flashcard', () => {
     view(right)
     expect(screen.getByRole('button', { name: t.learn.know })).toBeTruthy()
     expect(screen.queryByRole('button', { name: t.learn.continue })).toBeNull()
+  })
+})
+
+describe('QuestionView choice', () => {
+  const choice = {
+    kind: 'choice',
+    cardId: 'a',
+    prompt: 'one',
+    answer: 'один',
+    options: ['один', 'два', 'три', 'четыре'],
+  } as unknown as NonNullable<LearnState['current']>
+
+  it('marks the wrongly picked option with ✕, not only with colour', () => {
+    view({ ...wrong, response: 'два' } as Feedback, vi.fn(), choice)
+    const button = (name: string) => screen.getByRole('button', { name: new RegExp(name) })
+    expect(button('два').querySelector('svg')).toBeTruthy()
+    expect(button('три').querySelector('svg')).toBeNull()
   })
 })
