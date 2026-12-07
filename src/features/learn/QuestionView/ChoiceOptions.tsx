@@ -24,6 +24,7 @@ export function ChoiceOptions({
         const isAnswer = option === question.answer
         const chosen = feedback?.response === option
         const state = !feedback ? 'idle' : isAnswer ? 'right' : chosen ? 'wrong' : 'dim'
+        const marked = state === 'right' || state === 'wrong'
         return (
           <motion.button
             key={option}
@@ -38,7 +39,7 @@ export function ChoiceOptions({
             lang={answerLang}
             data-shake={state === 'wrong' ? '' : undefined}
             className={cx(
-              'flex min-h-16 items-center gap-3 rounded-2xl border-2 px-4 py-3 text-left font-medium transition-colors',
+              'relative flex min-h-16 items-center gap-3 rounded-2xl border-2 px-4 py-3 text-left font-medium transition-colors',
               longOptions ? 'text-base leading-snug' : 'text-[1.05rem]',
               state === 'idle' && 'raised border-transparent hover:border-line',
               state === 'right' && 'border-good bg-good-soft',
@@ -48,13 +49,14 @@ export function ChoiceOptions({
           >
             <span
               className={cx(
-                'size-7 shrink-0 place-items-center rounded-lg text-[0.9375rem] font-semibold',
-                // The 1–4 hints only make sense where there is a keyboard.
-                state === 'right' && 'grid bg-good text-white',
-                state === 'wrong' && 'grid bg-bad text-white',
-                state !== 'right' &&
-                  state !== 'wrong' &&
-                  'hidden bg-surface-2 text-ink-2 fine:grid',
+                'shrink-0 place-items-center rounded-lg text-[0.9375rem] font-semibold',
+                // The 1–4 hints only make sense where there is a keyboard. Without them the mark
+                // sits on the corner: taking width after the answer would rewrap a long option.
+                marked
+                  ? 'absolute -top-2 -right-2 grid size-6 text-white fine:static fine:size-7'
+                  : 'hidden size-7 bg-surface-2 text-ink-2 fine:grid',
+                state === 'right' && 'bg-good',
+                state === 'wrong' && 'bg-bad',
               )}
             >
               {state === 'right' ? (

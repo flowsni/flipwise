@@ -212,7 +212,7 @@ function PickedMeaning({
   const meaning = translate(picked)
   if (!picked || !meaning) return null
   return (
-    <p className="line-clamp-2 text-ink-2">
+    <p className="line-clamp-2 text-ink-2 wrap-anywhere">
       <span lang={lang}>{picked}</span> — {meaning}
     </p>
   )
