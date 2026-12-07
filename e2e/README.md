@@ -28,6 +28,12 @@ page transitions or the PWA config, in the Simulator (`npm run build && npm run 
 4. Open a deck, swipe back from the left edge: nothing jumps afterwards.
 5. Search → tap a result: the page stays at that card.
 
+Before a PR that touches `Sheet` or `useKeyboardFrame` (turn off Simulator → I/O → Keyboard →
+«Connect Hardware Keyboard», or no on-screen keyboard appears):
+
+6. «Создать набор» → «Импорт текста», focus the field: scrolling the sheet reaches the preview and
+   «Импортировать» above the keyboard; hiding the keyboard brings the sheet back as before.
+
 ## Adding a check
 
 Put behaviour in `e2e/*.spec.ts` (use `openApp` / `seedDeck` from `helpers.ts`), timings in

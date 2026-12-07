@@ -1,11 +1,12 @@
 import { AnimatePresence, motion, useDragControls } from 'motion/react'
-import { type ReactNode, useEffect, useId, useRef } from 'react'
+import { type ReactNode, useEffect, useId, useLayoutEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
 import { t } from '@/i18n/ru'
 import { IconButton } from './Button'
 import { cx } from './cx'
 import { IconX } from './icons'
 import { spring } from './motion'
+import { useKeyboardFrame } from './useKeyboardFrame'
 import { useMediaQuery } from './useMediaQuery'
 
 const FOCUSABLE =
@@ -66,6 +67,9 @@ function SheetPanel({
   const panelRef = useRef<HTMLDivElement>(null)
   const titleId = useId()
   const dragControls = useDragControls()
+  const frame = useKeyboardFrame()
+  const bodyRef = useRef<HTMLDivElement>(null)
+  const lastHeight = useRef(Number.POSITIVE_INFINITY)
   const onCloseRef = useRef(onClose)
   onCloseRef.current = onClose
 
@@ -112,10 +116,29 @@ function SheetPanel({
     }
   }, [])
 
+  useLayoutEffect(() => {
+    const height = frame?.height ?? Number.POSITIVE_INFINITY
+    const shrunk = height < lastHeight.current
+    lastHeight.current = height
+    const body = bodyRef.current
+    const field = document.activeElement
+    // Only as the keyboard takes room (iOS may do it in steps): on any other change this would drag
+    // the user back while they scroll. Not scrollIntoView: it also scrolls the page under the sheet.
+    if (!shrunk || !body || !field || !body.contains(field)) return
+    const f = field.getBoundingClientRect()
+    const b = body.getBoundingClientRect()
+    if (f.top < b.top) body.scrollTop += f.top - b.top
+    else if (f.bottom > b.bottom) body.scrollTop += Math.min(f.bottom - b.bottom, f.top - b.top)
+  }, [frame?.height])
+
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center md:items-center md:p-6">
+    <div
+      className="fixed inset-0 z-50 flex items-end justify-center md:items-center md:p-6"
+      style={frame ?? undefined}
+    >
       <motion.div
-        className="absolute inset-0 bg-backdrop backdrop-blur-[2px]"
+        // fixed, not absolute: the page stays dimmed outside the keyboard frame too.
+        className="fixed inset-0 bg-backdrop backdrop-blur-[2px]"
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
         exit={{ opacity: 0 }}
@@ -129,9 +152,9 @@ function SheetPanel({
         aria-labelledby={titleId}
         tabIndex={-1}
         className={cx(
-          'relative flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-[1.75rem] bg-surface shadow-float outline-none md:rounded-[1.75rem]',
+          'relative flex max-h-[92%] w-full flex-col overflow-hidden rounded-t-[1.75rem] bg-surface shadow-float outline-none md:max-h-[min(92dvh,100%)] md:rounded-[1.75rem]',
           wide ? 'md:max-w-2xl' : 'md:max-w-lg',
-          tall && 'h-[92dvh]',
+          tall && 'h-[92%] md:h-[min(92dvh,100%)]',
         )}
         initial={desktop ? { opacity: 0, scale: 0.96, y: 12 } : { y: '100%' }}
         animate={desktop ? { opacity: 1, scale: 1, y: 0 } : { y: 0 }}
@@ -164,13 +187,23 @@ function SheetPanel({
             <IconX size={18} />
           </IconButton>
         </div>
-        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pt-2 pb-5">
+        <div
+          ref={bodyRef}
+          className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pt-2 pb-5"
+        >
           {children}
         </div>
         {footer && (
-          <div className="shrink-0 border-t border-line px-5 pt-3 pb-safe md:pb-4">{footer}</div>
+          <div
+            className={cx(
+              'shrink-0 border-t border-line px-5 pt-3 md:pb-4',
+              frame ? 'pb-3' : 'pb-safe',
+            )}
+          >
+            {footer}
+          </div>
         )}
-        {!footer && <div className="pb-safe md:hidden" />}
+        {!footer && !frame && <div className="pb-safe md:hidden" />}
       </motion.div>
     </div>
   )

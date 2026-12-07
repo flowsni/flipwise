@@ -22,7 +22,7 @@ All four (check, typecheck, test, build) must pass before every commit; CI runs 
 ## Layout
 
 - `src/app` — App shell, router, page transitions, theme, error boundary, PWA update prompt
-- `src/design` — design primitives (Button, IconButton, Sheet, Menu, Field + Segmented/SegmentedField/Checkbox, SearchField, EmptyState, SectionHeader, Progress/Ring, Toast, TopBar, StudyBar, Confetti, icons, Logo, `motion.ts` springs, `useWindowKeydown`/`useMediaQuery`)
+- `src/design` — design primitives (Button, IconButton, Sheet, Menu, Field + Segmented/SegmentedField/Checkbox, SearchField, EmptyState, SectionHeader, Progress/Ring, Toast, TopBar, StudyBar, Confetti, icons, Logo, `motion.ts` springs, `useWindowKeydown`/`useMediaQuery`/`useKeyboardFrame`)
 - `src/db` — Dexie schema (`db.ts`), repositories (`decks.ts`, `progress.ts`, `sessions.ts`), live-query hooks
 - `src/features/*` — screens per feature (decks, flashcards, learn, test, study, search, hard, ai, settings, tts); `study` holds what Flashcards, Learn and Test share (scope, saved sessions, `StudyShell`, `useStudyRoute`, `useStudySession`)
 - `src/lib` — pure helpers (answer matching, import parsing, backup, shuffle, storage)
