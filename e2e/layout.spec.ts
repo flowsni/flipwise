@@ -67,6 +67,74 @@ test('import sheet: the preview moves nothing and the sheet scrolls as one', asy
   expect(await table.evaluate((el) => getComputedStyle(el).overflowY)).toBe('clip')
 })
 
+test('import sheet: stays above the keyboard (fake visualViewport)', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 })
+  // No browser here opens a real on-screen keyboard: fake what iOS reports when it does.
+  await page.addInitScript(() => {
+    const vv = Object.assign(new EventTarget(), {
+      width: 375,
+      height: 812,
+      offsetTop: 0,
+      scale: 1,
+    })
+    Object.defineProperty(window, 'visualViewport', { value: vv, configurable: true })
+    Object.assign(window, {
+      __keyboard: (height: number, offsetTop: number) => {
+        Object.assign(vv, { height, offsetTop })
+        vv.dispatchEvent(new Event('resize'))
+      },
+    })
+  })
+  const keyboard = (height: number, top = 0) =>
+    page.evaluate(
+      ([h, t]) =>
+        (window as unknown as { __keyboard: (h: number, t: number) => void }).__keyboard(h!, t!),
+      [height, top],
+    )
+  await openApp(page)
+  await page.goto('/#/new')
+  await page.getByRole('button', { name: 'Импорт текста' }).click()
+  const dialog = page.getByRole('dialog')
+  await expect(dialog).toHaveCSS('transform', 'none')
+  const before = await dialog.boundingBox()
+  const span = async (locator: Locator) => {
+    const box = (await locator.boundingBox())!
+    return { top: box.y, bottom: box.y + box.height }
+  }
+  const submit = dialog.getByRole('button', { name: /^Импортировать/ })
+
+  await keyboard(400)
+  await expect.poll(async () => (await span(dialog)).bottom).toBeLessThanOrEqual(400)
+  expect((await span(dialog)).top).toBeGreaterThanOrEqual(0)
+  const lines = Array.from({ length: 60 }, (_, i) => `word ${i}\tслово ${i}`)
+  await dialog.locator('textarea').fill(lines.join('\n'))
+  expect((await span(submit)).bottom).toBeLessThanOrEqual(400)
+  const last = dialog.locator('tbody tr').last()
+  await last.scrollIntoViewIfNeeded()
+  expect((await span(last)).bottom).toBeLessThanOrEqual((await span(submit)).top)
+
+  await keyboard(400, 120)
+  await expect.poll(async () => (await span(dialog)).top).toBeGreaterThanOrEqual(120)
+  expect((await span(dialog)).bottom).toBeLessThanOrEqual(520)
+
+  // Too little room (landscape): the sheet is left as it is.
+  await keyboard(200)
+  await expect.poll(() => dialog.boundingBox()).toEqual(before)
+
+  await keyboard(812)
+  await expect.poll(() => dialog.boundingBox()).toEqual(before)
+
+  // A focused field stays visible as the keyboard takes room, in two steps like iOS does.
+  await dialog.getByText('Своё', { exact: true }).first().click()
+  const custom = dialog.getByRole('textbox', { name: 'Между термином и определением' })
+  await custom.evaluate((el: HTMLElement) => el.focus({ preventScroll: true }))
+  await keyboard(500)
+  await keyboard(300)
+  await expect
+    .poll(async () => (await span(custom)).bottom - (await span(submit)).top)
+    .toBeLessThanOrEqual(0)
+})
+
 test('long word and fast swipes never widen the flashcards page', async ({ page }) => {
   await openApp(page)
   await seedDeck(page, 'long', 5, LONG)
