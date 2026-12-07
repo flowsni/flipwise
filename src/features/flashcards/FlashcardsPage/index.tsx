@@ -148,14 +148,18 @@ function Flashcards({
 
   const changeScope = (options: ScopeOptions) => {
     // Changing only the size must not remember a scope that came from "?scope=" or the round.
-    if (options.scope !== scope) {
+    if (options.scope !== selection.scope) {
       setScope(options.scope)
       setRoundScope(undefined)
     }
     setLimit(options.limit)
     const next = select(cards, progress, options)
     setSelection(next)
-    flash.restart(next.ids)
+    // `selection` is still the old one here: «Отменить» brings it back with the round.
+    flash.restartWithUndo(next.ids, (before) =>
+      offerUndo({ version: 1, ...before, content, selection }),
+    )
+    setScopeOpen(false)
   }
 
   const changeContent = (c: FlashContent) => {
@@ -256,7 +260,7 @@ function Flashcards({
         counts={counts}
         scope={selection.scope}
         limit={limit}
-        onChange={changeScope}
+        onApply={changeScope}
       />
 
       <ExamplesSheet
