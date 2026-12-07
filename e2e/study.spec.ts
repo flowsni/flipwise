@@ -487,3 +487,47 @@ test('a long option does not push the question under the bar', async ({ page }) 
   expect(await page.evaluate(() => scrollY)).toBe(0)
   expect(await tops()).toEqual(before)
 })
+
+// All four are long, so the right answer is too, whatever the shuffle picked.
+test('long options: the ✓/✕ marks rewrap nothing, the picked meaning fits', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 })
+  await openApp(page)
+  await seedDeck(page, 'long', 4)
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve) => {
+        const req = indexedDB.open('flipwise')
+        req.onsuccess = () => {
+          const tx = req.result.transaction('cards', 'readwrite')
+          const store = tx.objectStore('cards')
+          for (let i = 0; i < 4; i++) {
+            store.get(`long${i}`).onsuccess = (e) => {
+              const card = (e.target as IDBRequest).result
+              const definition = `${'д'.repeat(110)} ${'д'.repeat(108)}${i}`
+              store.put({ ...card, definition })
+            }
+          }
+          tx.oncomplete = () => resolve()
+        }
+      }),
+  )
+  await page.reload()
+  await page.goto('/#/deck/long/learn')
+  await page.getByLabel('Письменный ответ').uncheck()
+  await page.getByRole('button', { name: 'Начать', exact: true }).click()
+  const options = page.locator('fieldset button')
+  await options.first().waitFor()
+  await page.waitForTimeout(600)
+  const heights = () =>
+    options.evaluateAll((els) => els.map((el) => (el as HTMLElement).offsetHeight))
+  const before = await heights()
+  const n = (await page.locator('p[lang="en"]').first().textContent())?.trim().split(' ').at(-1)
+  const texts = (await options.allTextContents()).map((x) => x.trim())
+  await options.nth(texts.findIndex((x) => !x.endsWith(String(n)))).click()
+  await expect(page.locator('fieldset button svg').first()).toBeVisible()
+  await page.waitForTimeout(600)
+  expect(await heights()).toEqual(before)
+  const box = (await page.locator('p.line-clamp-2').boundingBox())!
+  expect(box.x).toBeGreaterThanOrEqual(0)
+  expect(box.x + box.width).toBeLessThanOrEqual(375)
+})
