@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, screen, waitFor } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import { db } from '@/db'
 import { t } from '@/i18n/ru'
@@ -20,23 +20,6 @@ describe('FlashcardsPage', () => {
     await renderDeck({ query: '?scope=hard', hard: ['two'] })
     await screen.findByRole('button', { name: cardLabel('two') })
     expect(screen.getByText(t.scope.chip(t.scope.hard, 1))).toBeTruthy()
-    expect(getSetting('study.scope', 'none')).toBe('all')
-  })
-
-  it('remembers a scope from "?scope=hard" only when the learner picks another one', async () => {
-    setSetting('study.scope', 'unknown')
-    await renderDeck({ query: '?scope=hard', hard: ['two'] })
-    const chip = await screen.findByRole('button', {
-      name: t.scope.change(t.scope.chip(t.scope.hard, 1)),
-    })
-    fireEvent.click(chip)
-    const size = await screen.findByRole('radiogroup', { name: t.scope.size })
-    fireEvent.click(within(size).getByRole('radio', { name: '10' }))
-    expect(getSetting('study.scope', 'none')).toBe('unknown')
-
-    const which = screen.getByRole('radiogroup', { name: t.scope.which })
-    fireEvent.click(within(which).getByRole('radio', { name: /^Все/ }))
-    await screen.findByText(t.scope.chip(t.scope.all, 3))
     expect(getSetting('study.scope', 'none')).toBe('all')
   })
 

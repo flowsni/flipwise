@@ -178,9 +178,8 @@ describe('FlashcardsPage resume after changes', () => {
     fireEvent.click(await screen.findByRole('button', { name: t.scope.change(chip) }))
     const size = await screen.findByRole('radiogroup', { name: t.scope.size })
     fireEvent.click(within(size).getByRole('radio', { name: '10' }))
+    fireEvent.click(screen.getByRole('button', { name: t.flash.restart }))
     expect(getSetting('study.scope', 'none')).toBe('all')
-
-    fireEvent.keyDown(document.body, { key: 'Escape' })
     await waitFor(() => expect(screen.queryByRole('radiogroup', { name: t.scope.size })).toBeNull())
     fireEvent.click(screen.getByRole('radio', { name: t.flash.sentences }))
     await screen.findByRole('button', { name: cardLabel('У меня одна кошка') }, { timeout: 3000 })
