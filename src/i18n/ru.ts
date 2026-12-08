@@ -84,6 +84,8 @@ export const ru = {
     hint: 'Ищите по всем наборам — по термину или определению.',
     empty: (q: string) => `По запросу «${q}» ничего не нашлось`,
     found: (n: number) => `Найдено: ${ru.plural.cards(n)}`,
+    foundDecks: (n: number) => `Найдено: ${ru.plural.decks(n)}`,
+    decks: 'Наборы',
     clear: 'Очистить',
   },
   editor: {

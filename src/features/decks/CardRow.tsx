@@ -4,10 +4,24 @@ import { Link } from 'react-router'
 import type { Card, Deck } from '@/db'
 import { cx, IconSparkles } from '@/design'
 import { t } from '@/i18n/ru'
-import { hasExamples } from '@/lib'
+import { hasExamples, highlightRange } from '@/lib'
 
 /** The block that holds a list of `CardRow`s; its corners must match the first/last row's. */
 export const cardListClass = 'flex flex-col rounded-2xl border border-line bg-surface'
+
+export function Highlight({ text, query }: { text: string; query?: string }) {
+  const range = query ? highlightRange(text, query) : null
+  if (!range) return text
+  const [start, end] = range
+  return (
+    <>
+      {text.slice(0, start)}
+      {/* No side padding: it would split the word around a partial match. */}
+      <mark className="px-0">{text.slice(start, end)}</mark>
+      {text.slice(end)}
+    </>
+  )
+}
 
 /**
  * One card in a list: term and definition, plus whatever actions the screen needs
@@ -21,6 +35,7 @@ export function CardRow({
   to,
   onSelect,
   highlighted,
+  highlight,
   meta,
   children,
 }: {
@@ -29,6 +44,8 @@ export function CardRow({
   to?: string
   onSelect?: () => void
   highlighted?: boolean
+  /** Search query to mark in the term and definition. */
+  highlight?: string
   meta?: ReactNode
   children?: ReactNode
 }) {
@@ -37,7 +54,7 @@ export function CardRow({
     <>
       <span className="grid gap-0.5 sm:grid-cols-[2fr_3fr] sm:gap-4">
         <span className="text-start font-semibold wrap-anywhere" lang={deck.termLang} dir="auto">
-          {card.term}
+          <Highlight text={card.term} query={highlight} />
           {has && (
             <IconSparkles
               size={14}
@@ -50,7 +67,7 @@ export function CardRow({
           )}
         </span>
         <span className="text-start wrap-anywhere text-ink-2" lang={deck.defLang} dir="auto">
-          {card.definition}
+          <Highlight text={card.definition} query={highlight} />
         </span>
       </span>
       {meta && <span className="mt-1 block text-[0.875rem] text-ink-3">{meta}</span>}

@@ -17,7 +17,7 @@ PWA с карточками: всё работает в браузере, сво
 | `features/test`       | тест, генератор и проверка                                                 | `app`, `study`                                           |
 | `features/study`      | общее для трёх режимов                                                     | `decks`, `flashcards`, `learn`, `test`                   |
 | `features/hard`       | «Трудные слова»                                                            | `app`, `decks`                                           |
-| `features/search`     | поиск по всем колодам                                                      | `app`                                                    |
+| `features/search`     | поиск по карточкам и названиям                                             | `app`                                                    |
 | `features/ai`         | примеры: промпты, провайдеры, шторки                                       | `decks`, `flashcards`, `settings`                        |
 | `features/settings`   | тема, озвучка, ключи ИИ, бэкап                                             | `app`, `decks`                                           |
 | `features/tts`        | озвучка через Web Speech API                                               | `ai`, `decks`, `flashcards`, `learn`, `settings`, `test` |

@@ -191,7 +191,8 @@ test('«←» home keeps the scroll position and «Создать набор» s
   isMobile,
 }) => {
   await openApp(page)
-  for (let i = 0; i < 12; i++) await seedDeck(page, `deck${i}`, 1)
+  // Enough compact tiles (more than 12 decks) for the list to scroll.
+  for (let i = 0; i < 24; i++) await seedDeck(page, `deck${i}`, 1)
   // Mid-list: at the very bottom the page's bottom and the screen's would coincide.
   const deck = page.locator('main a[href="#/deck/deck6"]')
   await deck.scrollIntoViewIfNeeded()
@@ -210,4 +211,21 @@ test('«←» home keeps the scroll position and «Создать набор» s
     expect(gaps.length).toBeGreaterThan(0)
     expect(Math.max(...gaps.map(Math.abs))).toBeLessThan(1)
   }
+})
+
+test('search finds a deck by its title and opens it', async ({ page }) => {
+  await openApp(page)
+  await seedDeck(page, 'verbs', 2, undefined, 'Неправильные глаголы')
+  await page.goto('/#/search?q=%D0%B3%D0%BB%D0%B0%D0%B3') // «глаг»
+  await page.getByRole('link', { name: /Неправильные глаголы/ }).click()
+  await expect.poll(() => where(page)).toMatchObject({ hash: '#/deck/verbs' })
+})
+
+test('Enter in the search field hides the keyboard', async ({ page }) => {
+  await openApp(page)
+  await page.goto('/#/search')
+  const field = page.getByRole('searchbox')
+  await field.fill('word')
+  await field.press('Enter')
+  await expect(field).not.toBeFocused()
 })
