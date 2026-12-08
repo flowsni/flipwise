@@ -405,3 +405,25 @@ test('revealing an example translation grows the row smoothly, hiding shrinks it
   expect(close.maxStep).toBeLessThanOrEqual(1)
   expect(close.last).toBeLessThan(close.first)
 })
+
+test('the search field reaches the right edge', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 })
+  await openApp(page)
+  await page.goto('/#/search')
+  const gap = await page
+    .getByRole('searchbox')
+    .evaluate((el) => innerWidth - el.getBoundingClientRect().right)
+  expect(gap).toBeLessThanOrEqual(17)
+})
+
+test('an empty deck has no progress ring', async ({ page }) => {
+  await openApp(page)
+  await seedDeck(page, 'empty', 0)
+  // Not page-wide: the settings and «…» icons draw circles too.
+  const tile = page.locator('main a[href="#/deck/empty"]')
+  await expect(tile.locator('svg circle')).toHaveCount(0)
+  await tile.click()
+  const header = page.locator('main header')
+  await expect(header).toBeVisible()
+  await expect(header.locator('svg circle')).toHaveCount(0)
+})

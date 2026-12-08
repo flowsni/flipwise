@@ -39,7 +39,9 @@ export function HardWordsPage() {
         <h1 className="text-[1.9rem] leading-tight font-[750] tracking-[-0.03em] sm:text-[2.2rem]">
           {t.hard.title}
         </h1>
-        <p className="mt-1 mb-6 text-ink-2">{deck ? deck.title : t.hard.hint}</p>
+        <p className="mt-1 mb-6 text-ink-2" dir="auto">
+          {deck ? deck.title : t.hard.hint}
+        </p>
         {hard.length === 0 && <EmptyState boxed text={t.hard.empty} />}
         {hard.length > 0 && deck && (
           <>
@@ -52,7 +54,11 @@ export function HardWordsPage() {
             {byDeck(hard).map(({ deck: { id, title }, items }) => (
               <section key={id} aria-labelledby={`hard-${id}`}>
                 <div className="mb-3 flex items-baseline justify-between gap-2">
-                  <h2 id={`hard-${id}`} className="min-w-0 text-lg font-semibold tracking-tight">
+                  <h2
+                    id={`hard-${id}`}
+                    dir="auto"
+                    className="min-w-0 text-lg font-semibold tracking-tight"
+                  >
                     <Link to={`/deck/${id}`} className="hover:underline">
                       {title}
                     </Link>

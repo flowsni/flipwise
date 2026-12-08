@@ -71,6 +71,7 @@ export function DeckMetaFields({
         <textarea
           id={ids.description}
           rows={2}
+          dir="auto"
           value={meta.description}
           placeholder={t.editor.descriptionPlaceholder}
           onChange={(e) => onChange({ description: e.target.value })}

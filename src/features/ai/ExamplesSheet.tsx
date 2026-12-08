@@ -114,7 +114,7 @@ function ExamplesBody({
 
   return (
     <div className="flex flex-col gap-4">
-      <p className="-mt-1 text-ink-2" lang={deck.defLang}>
+      <p className="-mt-1 text-ink-2" lang={deck.defLang} dir="auto">
         {card.definition}
       </p>
 
@@ -203,9 +203,9 @@ function ExampleRow({ item, index, deck }: { item: ExampleItem; index: number; d
         type="button"
         aria-expanded={open}
         onClick={() => setOpen((v) => !v)}
-        className="min-h-12 flex-1 rounded-xl px-3 py-2.5 text-left hover:bg-surface-2"
+        className="min-h-12 flex-1 rounded-xl px-3 py-2.5 text-start hover:bg-surface-2"
       >
-        <span lang={deck.termLang} className="block text-[1.0625rem] leading-relaxed">
+        <span lang={deck.termLang} dir="auto" className="block text-[1.0625rem] leading-relaxed">
           <Marked text={item.text} />
         </span>{' '}
         {/* The hint leaves and the translation enters with the same curve, so from rest their heights
@@ -216,6 +216,7 @@ function ExampleRow({ item, index, deck }: { item: ExampleItem; index: number; d
               key="tr"
               {...reveal}
               lang={mono ? deck.termLang : deck.defLang}
+              dir="auto"
               className="block overflow-hidden text-ink-2"
             >
               <span className="block pt-1.5">

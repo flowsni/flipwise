@@ -50,7 +50,9 @@ export function OptionRadio({
       >
         {checked && <span className="size-2 rounded-full bg-surface" />}
       </span>
-      <span className="wrap-anywhere">{children}</span>
+      <span className="wrap-anywhere" dir="auto">
+        {children}
+      </span>
     </label>
   )
 }

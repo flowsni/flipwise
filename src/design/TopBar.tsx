@@ -22,7 +22,9 @@ export function TopBar({
       <div className="mx-auto flex h-14 max-w-5xl items-center gap-2 px-3 sm:px-5">
         <div className="flex min-w-11 items-center">{left}</div>
         <div className="min-w-0 flex-1">{center}</div>
-        <div className="flex min-w-11 items-center justify-end gap-1">{right}</div>
+        {right !== undefined && (
+          <div className="flex min-w-11 items-center justify-end gap-1">{right}</div>
+        )}
       </div>
     </header>
   )

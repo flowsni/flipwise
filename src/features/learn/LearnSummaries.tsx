@@ -42,8 +42,12 @@ export function RoundSummary({
               <span className="grid size-6 place-items-center rounded-full bg-good text-white">
                 <IconCheck size={14} strokeWidth={3} />
               </span>
-              <span className="font-semibold">{answerWith === 'term' ? c.definition : c.term}</span>
-              <span className="text-ink-2">— {answerWith === 'term' ? c.term : c.definition}</span>
+              <span className="font-semibold" dir="auto">
+                {answerWith === 'term' ? c.definition : c.term}
+              </span>
+              <span className="text-ink-2">
+                — <span dir="auto">{answerWith === 'term' ? c.term : c.definition}</span>
+              </span>
             </motion.li>
           ))}
         </ul>

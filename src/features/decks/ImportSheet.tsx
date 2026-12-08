@@ -121,6 +121,7 @@ export function ImportSheet({
           placeholder={t.import.placeholder}
           aria-label={t.import.title}
           rows={6}
+          dir="auto"
           spellCheck={false}
           className={`${inputClass} min-h-36 resize-y font-mono text-base leading-relaxed`}
           onKeyDown={(e) => {
@@ -226,7 +227,7 @@ function PreviewTable({
     // overflow-clip, not hidden: hidden would make this the scroller and break the sticky head.
     // One scroll for the whole sheet.
     <div className="overflow-clip rounded-xl border border-line">
-      <table className="w-full text-left text-[0.9375rem]">
+      <table className="w-full text-start text-[0.9375rem]">
         <thead className="sticky -top-2 bg-surface-2 text-ink-2">
           <tr>
             <th className="w-10 px-3 py-2 font-medium">#</th>
@@ -257,8 +258,12 @@ function PreviewTable({
               )}
             >
               <td className="px-3 py-2 text-ink-3 tabular-nums">{i + 1}</td>
-              <td className="px-3 py-2 wrap-anywhere">{c.term}</td>
-              <td className="px-3 py-2 wrap-anywhere text-ink-2">{c.definition}</td>
+              <td className="px-3 py-2 wrap-anywhere" dir="auto">
+                {c.term}
+              </td>
+              <td className="px-3 py-2 wrap-anywhere text-ink-2" dir="auto">
+                {c.definition}
+              </td>
             </tr>
           ))}
         </tbody>

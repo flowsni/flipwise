@@ -33,7 +33,7 @@ export function ResultRow({
     answerContent = <span className="text-ink-3 italic">{t.test.noAnswer}</span>
   } else if (status === 'almost' && matched) {
     answerContent = (
-      <span lang={answerLang}>
+      <span lang={answerLang} dir="auto">
         {typoSegments(given, matched).map((seg, i) =>
           seg.typo ? (
             // biome-ignore lint/suspicious/noArrayIndexKey: static segments
@@ -52,10 +52,22 @@ export function ResultRow({
     if (given === 'true') answerContent = t.test.true
     if (given === 'false') answerContent = t.test.false
   } else {
-    answerContent = given.trim() ? <span lang={answerLang}>{given}</span> : blankSide
+    answerContent = given.trim() ? (
+      <span lang={answerLang} dir="auto">
+        {given}
+      </span>
+    ) : (
+      blankSide
+    )
   }
 
-  const answer = q.answer.trim() ? <span lang={answerLang}>{q.answer}</span> : blankSide
+  const answer = q.answer.trim() ? (
+    <span lang={answerLang} dir="auto">
+      {q.answer}
+    </span>
+  ) : (
+    blankSide
+  )
   let correctText = answer
   if (q.type === 'truefalse') {
     const verdict = q.isTrue ? t.test.true : t.test.false
@@ -71,9 +83,14 @@ export function ResultRow({
         {MARK[status]}
       </span>
       <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-        <p className="font-semibold wrap-anywhere">
+        <p className="font-semibold wrap-anywhere" dir="auto">
           {q.prompt}
-          {q.type === 'truefalse' && <span className="font-normal text-ink-2"> — {q.shown}</span>}
+          {q.type === 'truefalse' && (
+            <span className="font-normal text-ink-2">
+              {' '}
+              — <span dir="auto">{q.shown}</span>
+            </span>
+          )}
         </p>
         <p
           className={cx(

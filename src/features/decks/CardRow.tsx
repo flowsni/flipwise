@@ -36,18 +36,20 @@ export function CardRow({
   const text = (
     <>
       <span className="grid gap-0.5 sm:grid-cols-[2fr_3fr] sm:gap-4">
-        <span className="font-semibold wrap-anywhere" lang={deck.termLang}>
+        <span className="text-start font-semibold wrap-anywhere" lang={deck.termLang} dir="auto">
           {card.term}
-          <IconSparkles
-            size={14}
-            role="img"
-            aria-hidden={false}
-            aria-label={has ? t.examples.has : t.examples.none}
-            fill={has ? 'currentColor' : 'none'}
-            className={cx('ml-1.5 inline-block align-[-1px]', has ? 'text-primary' : 'text-ink-3')}
-          />
+          {has && (
+            <IconSparkles
+              size={14}
+              role="img"
+              aria-hidden={false}
+              aria-label={t.examples.has}
+              fill="currentColor"
+              className="ms-1.5 inline-block align-[-1px] text-primary"
+            />
+          )}
         </span>
-        <span className="wrap-anywhere text-ink-2" lang={deck.defLang}>
+        <span className="text-start wrap-anywhere text-ink-2" lang={deck.defLang} dir="auto">
           {card.definition}
         </span>
       </span>
@@ -89,7 +91,7 @@ export function CardRow({
               onSelect()
             }
           }}
-          className="-my-2 -ml-4 block min-w-0 flex-1 cursor-pointer rounded-l-2xl py-3 pl-4 text-left select-text hover:text-ink"
+          className="-my-2 -ml-4 block min-w-0 flex-1 cursor-pointer rounded-l-2xl py-3 pl-4 text-start select-text hover:text-ink"
         >
           {text}
         </div>
