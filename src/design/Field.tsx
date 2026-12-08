@@ -1,5 +1,7 @@
+import { motion } from 'motion/react'
 import { forwardRef, type InputHTMLAttributes, type ReactNode, useId } from 'react'
 import { cx } from './cx'
+import { snappySpring } from './motion'
 
 export const inputClass =
   'w-full min-h-12 rounded-xl border border-line bg-surface px-4 py-3 text-[1.0625rem] text-ink placeholder:text-ink-3 transition-[border-color,box-shadow] focus:border-plum focus:outline-none focus:ring-4 focus:ring-plum/15 dark:focus:border-sun dark:focus:ring-sun/15 aria-invalid:border-bad aria-invalid:focus:border-bad aria-invalid:focus:ring-bad/15'
@@ -81,12 +83,14 @@ export function Segmented<T extends string | number>({
 }) {
   const name = useId()
   return (
-    <div
+    // layoutRoot: the highlight animates relative to the group, not to a page that shifted.
+    <motion.div
+      layoutRoot
       role="radiogroup"
       aria-label={label}
       className={cx(
         grid ? 'grid grid-cols-2 gap-1 sm:flex sm:gap-0' : 'flex',
-        'min-h-[3.25rem] rounded-xl bg-surface-2 p-1',
+        'isolate min-h-[3.25rem] rounded-xl bg-surface-2 p-1',
       )}
     >
       {options.map((o) => {
@@ -96,7 +100,7 @@ export function Segmented<T extends string | number>({
             key={o.value}
             className={cx(
               'relative flex min-h-11 min-w-0 flex-1 flex-col items-center justify-center rounded-[0.6rem] px-1.5 py-2 text-center text-[0.9375rem] whitespace-nowrap font-medium transition-colors has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-plum',
-              active ? 'raised text-ink' : 'text-ink-2',
+              active ? 'text-ink' : 'text-ink-2',
               o.disabled ? 'cursor-not-allowed opacity-45' : 'cursor-pointer hover:text-ink',
             )}
           >
@@ -109,6 +113,16 @@ export function Segmented<T extends string | number>({
               onChange={() => onChange(o.value)}
               className="sr-only"
             />
+            {active && (
+              // Behind every label (`isolate` above), or it covers the text it slides across.
+              <motion.span
+                layoutId={name}
+                layoutDependency={value}
+                transition={snappySpring}
+                aria-hidden="true"
+                className="raised absolute inset-0 -z-10 rounded-[0.6rem]"
+              />
+            )}
             {o.label}
             {o.detail !== undefined && (
               <span className="text-[0.8125rem] font-normal text-ink-3">{o.detail}</span>
@@ -116,7 +130,7 @@ export function Segmented<T extends string | number>({
           </label>
         )
       })}
-    </div>
+    </motion.div>
   )
 }
 
