@@ -23,6 +23,7 @@ export function SearchField({
       <input
         type="search"
         enterKeyHint="search"
+        dir="auto"
         {...props}
         onChange={(e) => onChange(e.target.value)}
         className={`${inputClass} min-h-11 rounded-full py-2 pr-11 pl-10 [&::-webkit-search-cancel-button]:hidden`}

@@ -86,11 +86,12 @@ export function TestQuestion({
           )}
         >
           <span className="sr-only">{t.test.questionN(index + 1, total)}: </span>
-          {q.prompt}
+          <span dir="auto">{q.prompt}</span>
         </h2>
         {q.type === 'truefalse' && (
           <p
             lang={answerLang}
+            dir="auto"
             className="rounded-xl bg-surface-2 px-4 py-3 text-center text-lg wrap-anywhere"
           >
             {q.shown}

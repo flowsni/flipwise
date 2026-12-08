@@ -1,7 +1,7 @@
 import type { Deck } from '@/db'
 import { Ring } from '@/design'
+import { DeckChips } from '@/features/decks/DeckChips'
 import { t } from '@/i18n/ru'
-import { languageName } from '@/lib'
 
 // Long titles (from before MAX_TITLE, or a backup) step down so they do not fill the screen.
 const titleSize = (title: string) =>
@@ -24,26 +24,34 @@ export function DeckHeader({
     <header className="mb-6 flex items-start gap-4">
       <div className="min-w-0 flex-1">
         <h1
+          dir="auto"
           className={`leading-tight font-[750] tracking-[-0.03em] wrap-anywhere hyphens-auto ${titleSize(deck.title)}`}
         >
           {deck.title}
         </h1>
         {deck.description && (
-          <p className="mt-1 whitespace-pre-line text-ink-2">{deck.description}</p>
+          <p className="mt-1 whitespace-pre-line text-ink-2" dir="auto">
+            {deck.description}
+          </p>
         )}
-        <p className="mt-2 text-[0.9375rem] text-ink-2">
-          {t.plural.cards(cardCount)} · {languageName(deck.termLang)} →{' '}
-          {/* One unit: «· B1» must not wrap onto a line of its own. */}
-          <span className="whitespace-nowrap">
-            {languageName(deck.defLang)} · {deck.level}
+        <div className="mt-2 flex flex-wrap items-center gap-2 text-[0.9375rem] text-ink-2">
+          <span>
+            {t.plural.cards(cardCount)}
+            {cardCount > 0 && ` · ${t.home.masteredInline(mastered, cardCount)}`}
           </span>
-        </p>
+          {/* One unit: the level must not wrap onto a line of its own. */}
+          <span className="flex gap-2">
+            <DeckChips deck={deck} />
+          </span>
+        </div>
       </div>
-      <Ring value={cardCount ? mastered / cardCount : 0} size={60} stroke={6}>
-        <span className="text-[0.8125rem] font-semibold">
-          {mastered}/{cardCount}
-        </span>
-      </Ring>
+      {cardCount > 0 && (
+        <Ring value={mastered / cardCount} size={60} stroke={6}>
+          <span className="text-[0.8125rem] font-semibold">
+            {Math.round((mastered / cardCount) * 100)}%
+          </span>
+        </Ring>
+      )}
     </header>
   )
 }

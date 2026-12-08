@@ -34,10 +34,9 @@ describe('CardRow', () => {
     expect(screen.getByRole('img', { name: t.examples.has })).toBeTruthy()
   })
 
-  it('shows an outline marker without examples', () => {
+  it('shows no marker without examples', () => {
     renderRow(card)
-    expect(screen.getByRole('img', { name: t.examples.none })).toBeTruthy()
-    expect(screen.queryByRole('img', { name: t.examples.has })).toBeNull()
+    expect(screen.queryByRole('img')).toBeNull()
   })
 
   it('calls onSelect when the row is tapped', () => {

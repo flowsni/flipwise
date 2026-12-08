@@ -67,7 +67,9 @@ export function ChoiceOptions({
                 i + 1
               )}
             </span>
-            <span className="wrap-anywhere">{option}</span>
+            <span className="wrap-anywhere" dir="auto">
+              {option}
+            </span>
           </motion.button>
         )
       })}

@@ -16,9 +16,9 @@
   --fw-ink-2: #5c4d66;
   --fw-ink-3: #6f6079;
   --fw-line: #e6dbd1;
-  /* White on primary ≥ 4.5:1 (WCAG AA) */
+  /* White on primary and primary-hi ≥ 4.5:1 (WCAG AA) — the gradient's top edge too */
   --fw-primary: #cf3f2c;
-  --fw-primary-hi: #e2503d;
+  --fw-primary-hi: #d4422e;
   --fw-primary-ink: #ffffff;
   --fw-coral: #ff6b5a;
   --fw-plum: #5b2a86;
@@ -63,7 +63,7 @@
   --fw-ink-3: #9584a4;
   --fw-line: #3b2b4e;
   --fw-primary: #cf3f2c;
-  --fw-primary-hi: #e2503d;
+  --fw-primary-hi: #d4422e;
   --fw-primary-ink: #ffffff;
   --fw-plum-soft: #352049;
   --fw-plum-ink: #d9c2f0;

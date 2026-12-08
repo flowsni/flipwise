@@ -106,6 +106,7 @@ export function QuestionView({
           </div>
           <p
             lang={promptLang}
+            dir="auto"
             className={cx(
               'flex flex-1 items-center justify-center py-4 text-center leading-tight font-semibold tracking-tight wrap-anywhere',
               fitClass(question.prompt),
@@ -213,7 +214,10 @@ function PickedMeaning({
   if (!picked || !meaning) return null
   return (
     <p className="line-clamp-2 text-ink-2 wrap-anywhere">
-      <span lang={lang}>{picked}</span> — {meaning}
+      <span lang={lang} dir="auto">
+        {picked}
+      </span>{' '}
+      — <span dir="auto">{meaning}</span>
     </p>
   )
 }

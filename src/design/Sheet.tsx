@@ -174,7 +174,11 @@ function SheetPanel({
           onPointerDown={(e) => !desktop && dragControls.start(e)}
         >
           <div className="absolute top-2 left-1/2 h-1.5 w-10 -translate-x-1/2 rounded-full bg-surface-3 md:hidden" />
-          <h2 id={titleId} className="mt-3 flex-1 text-lg font-semibold tracking-tight md:mt-0">
+          <h2
+            id={titleId}
+            dir="auto"
+            className="mt-3 flex-1 text-lg font-semibold tracking-tight md:mt-0"
+          >
             {title}
           </h2>
           <IconButton

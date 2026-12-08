@@ -138,6 +138,7 @@ function Face({
       </span>
       <span
         lang={lang}
+        dir="auto"
         className={cx(
           'flex flex-1 items-center justify-center px-2 text-center leading-tight font-semibold tracking-tight wrap-anywhere',
           fitClass(text),

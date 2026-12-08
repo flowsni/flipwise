@@ -46,29 +46,33 @@ export function AnswerFeedback({
           <p className="mt-1 text-[0.9375rem] text-ink-2">{t.learn.almostHint}</p>
           <p className="mt-2" lang={lang}>
             <span className="text-[0.9375rem] text-ink-2">{t.learn.yourAnswer}: </span>
-            {typoSegments(response, match.matched ?? answer).map((seg, i) =>
-              seg.typo ? (
-                // biome-ignore lint/suspicious/noArrayIndexKey: static segments
-                <mark key={i} className="bg-bad-soft text-bad underline decoration-wavy">
-                  {seg.text}
-                </mark>
-              ) : (
-                // biome-ignore lint/suspicious/noArrayIndexKey: static segments
-                <span key={i}>{seg.text}</span>
-              ),
-            )}
+            <span dir="auto">
+              {typoSegments(response, match.matched ?? answer).map((seg, i) =>
+                seg.typo ? (
+                  // biome-ignore lint/suspicious/noArrayIndexKey: static segments
+                  <mark key={i} className="bg-bad-soft text-bad underline decoration-wavy">
+                    {seg.text}
+                  </mark>
+                ) : (
+                  // biome-ignore lint/suspicious/noArrayIndexKey: static segments
+                  <span key={i}>{seg.text}</span>
+                ),
+              )}
+            </span>
           </p>
         </>
       )}
       {verdict === 'wrong' && response.trim() && (
         <p className="mt-2 text-[0.9375rem] text-ink-2" lang={lang}>
-          {t.learn.yourAnswer}: <s>{response}</s>
+          {t.learn.yourAnswer}: <s dir="auto">{response}</s>
         </p>
       )}
       {verdict !== 'correct' && (
         <p className="mt-1" lang={lang}>
           <span className="text-[0.9375rem] text-ink-2">{t.learn.correctAnswer}: </span>
-          <span className="font-semibold">{answer}</span>
+          <span className="font-semibold" dir="auto">
+            {answer}
+          </span>
         </p>
       )}
     </motion.div>

@@ -28,6 +28,7 @@ export const ru = {
     emptyHint:
       'Создайте набор или вставьте карточки текстом, например из Quizlet. Файл Flipwise вернёт ваши наборы.',
     mastered: (n: number, total: number) => `Выучено ${n} из ${total}`,
+    masteredInline: (n: number, total: number) => `выучено ${n} из ${total}`,
     installHint:
       'Чтобы Safari не стёр ваши наборы, добавьте Flipwise на экран «Домой»: «Поделиться» → «На экран „Домой“».',
     installDismiss: 'Понятно',
@@ -264,7 +265,6 @@ export const ru = {
     button: 'Примеры',
     title: 'Примеры предложений',
     has: 'Есть примеры',
-    none: 'Нет примеров',
     more: 'Ещё варианты',
     generateFor: (level: string) => `Сгенерировать для ${level}`,
     forLevel: (level: string) => `Примеры для уровня ${level}`,

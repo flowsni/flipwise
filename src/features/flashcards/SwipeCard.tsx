@@ -247,6 +247,7 @@ function Face({ side, back, hint }: { side: CardSide; back?: boolean; hint?: str
       </span>
       <span
         lang={lang}
+        dir="auto"
         className={cx(
           'flex flex-1 items-center justify-center px-2 text-center wrap-anywhere hyphens-auto',
           sentence

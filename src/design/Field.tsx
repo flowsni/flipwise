@@ -30,7 +30,7 @@ export function Field({
 
 export const Input = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputElement>>(
   function Input({ className, ...props }, ref) {
-    return <input ref={ref} className={cx(inputClass, className)} {...props} />
+    return <input ref={ref} dir="auto" className={cx(inputClass, className)} {...props} />
   },
 )
 
@@ -120,7 +120,7 @@ export function Segmented<T extends string | number>({
                 layoutDependency={value}
                 transition={snappySpring}
                 aria-hidden="true"
-                className="raised absolute inset-0 -z-10 rounded-[0.6rem]"
+                className="raised absolute inset-0 -z-10 rounded-[0.6rem] dark:bg-surface-3"
               />
             )}
             {o.label}

@@ -69,7 +69,10 @@ export function SearchPage() {
         )}
         {groups.map(({ deck, hits }) => (
           <section key={deck.id} className="mb-8" aria-label={deck.title}>
-            <h2 className="mb-2 truncate text-[0.9375rem] font-semibold tracking-tight text-ink-2">
+            <h2
+              dir="auto"
+              className="mb-2 truncate text-[0.9375rem] font-semibold tracking-tight text-ink-2"
+            >
               {deck.title}
             </h2>
             <ul className={cardListClass}>

@@ -20,6 +20,7 @@ import {
   useToastPlacement,
 } from '@/design'
 import { t } from '@/i18n/ru'
+import { DeckChips } from './DeckChips'
 import { FirstRun } from './FirstRun'
 import { InstallHint } from './InstallHint'
 
@@ -138,24 +139,26 @@ function DeckTile({ summary }: { summary: DeckSummary }) {
         aria-hidden="true"
       />
       <div className="flex items-start gap-3">
-        <h2 className="line-clamp-2 flex-1 text-[1.2rem] leading-snug font-semibold tracking-tight">
+        <h2
+          dir="auto"
+          className="line-clamp-2 flex-1 text-[1.2rem] leading-snug font-semibold tracking-tight"
+        >
           {deck.title}
         </h2>
-        <Ring value={pct} size={48} stroke={5}>
-          <span className="text-[0.75rem] font-semibold text-ink-2">{Math.round(pct * 100)}%</span>
-        </Ring>
+        {cardCount > 0 && (
+          <Ring value={pct} size={48} stroke={5}>
+            <span className="text-[0.75rem] font-semibold text-ink-2">
+              {Math.round(pct * 100)}%
+            </span>
+          </Ring>
+        )}
       </div>
       <div className="mt-4 flex flex-wrap items-center gap-2 text-[0.9375rem] text-ink-2">
         <span className="font-medium text-ink">{t.plural.cards(cardCount)}</span>
         <span aria-hidden="true">·</span>
-        <span className="rounded-full bg-plum-soft px-2 py-0.5 text-[0.8125rem] font-semibold text-plum-ink uppercase">
-          {deck.termLang} → {deck.defLang}
-        </span>
-        <span className="rounded-full bg-sun-soft px-2 py-0.5 text-[0.8125rem] font-semibold text-sun-ink">
-          {deck.level}
-        </span>
+        <DeckChips deck={deck} />
       </div>
-      <span className="sr-only">{t.home.mastered(mastered, cardCount)}</span>
+      {cardCount > 0 && <span className="sr-only">{t.home.mastered(mastered, cardCount)}</span>}
     </MotionLink>
   )
 }
