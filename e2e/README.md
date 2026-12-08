@@ -24,8 +24,9 @@ page transitions or the PWA config, in the Simulator (`npm run build && npm run 
 
 1. The home screen renders (a blank page here was once caused by chunk splitting in `vite.config.ts`).
 2. Home has **one** «Создать набор» button.
-3. Open a deck, tap «←»: back on home, Safari's back arrow is disabled and «forward» is active.
-4. Open a deck, swipe back from the left edge: nothing jumps afterwards.
+3. Open a deck, tap «←»: home slides in from the left at the same scroll position, Safari's back arrow is
+   disabled and «forward» is active.
+4. Open a deck, swipe back from the left edge: no slide-in and nothing jumps afterwards.
 5. Search → tap a result: the page stays at that card.
 
 Before a PR that touches `Sheet` or `useKeyboardFrame` (turn off Simulator → I/O → Keyboard →

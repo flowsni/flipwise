@@ -1,4 +1,5 @@
 import { motion } from 'motion/react'
+import { createPortal } from 'react-dom'
 import { Link, useNavigate } from 'react-router'
 import { useSettingsSheet } from '@/app/SettingsContext'
 import { type DeckSummary, useDeckSummaries, useHardCards } from '@/db'
@@ -102,19 +103,23 @@ export function HomePage() {
         )}
       </main>
 
-      {/* Primary action in the thumb zone on phones. */}
-      <div className="pointer-events-none fixed inset-x-0 bottom-0 z-20 px-4 pb-safe sm:hidden">
-        <Button
-          variant="primary"
-          size="lg"
-          block
-          className="pointer-events-auto mb-1"
-          onClick={() => navigate('/new')}
-        >
-          <IconPlus size={22} />
-          {t.home.create}
-        </Button>
-      </div>
+      {/* Primary action in the thumb zone on phones. A portal: while the page transition has a
+          transform, `fixed` inside it would stick to the bottom of the whole list. */}
+      {createPortal(
+        <div className="pointer-events-none fixed inset-x-0 bottom-0 z-20 px-4 pb-safe sm:hidden">
+          <Button
+            variant="primary"
+            size="lg"
+            block
+            className="pointer-events-auto mb-1"
+            onClick={() => navigate('/new')}
+          >
+            <IconPlus size={22} />
+            {t.home.create}
+          </Button>
+        </div>,
+        document.body,
+      )}
     </>
   )
 }

@@ -2,6 +2,7 @@ import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import { useState } from 'react'
 import { ScrollRestoration, useLocation, useNavigationType, useOutlet } from 'react-router'
 import { pageSpring } from '@/design'
+import { backNav } from './useBack'
 
 export function RootLayout() {
   const location = useLocation()
@@ -14,19 +15,35 @@ export function RootLayout() {
   // old page leaving and the new one mounting. `initial={false}` also skips in-page enter
   // animations. Latched per path: a REPLACE on the same page (search typing) must not switch
   // branches and remount it.
+  // Our own «←» is a POP too, but nothing animated it: the new page slides in from the left, still
+  // swapped in the same frame, or ScrollRestoration would scroll the leaving page.
   const navType = useNavigationType()
-  const [page, setPage] = useState({ path: location.pathname, pop: navType === 'POP' })
-  if (page.path !== location.pathname) setPage({ path: location.pathname, pop: navType === 'POP' })
-  const pop = page.pop
+  const [page, setPage] = useState({
+    path: location.pathname,
+    pop: navType === 'POP',
+    arrow: false,
+  })
+  if (page.path !== location.pathname) {
+    const pop = navType === 'POP'
+    setPage({ path: location.pathname, pop, arrow: pop && backNav.arrow })
+  }
+  const { pop, arrow } = page
 
   return (
     <>
       {pop ? (
-        <AnimatePresence key={location.pathname} initial={false}>
-          <div key="page" className="min-h-dvh">
-            {outlet}
-          </div>
-        </AnimatePresence>
+        <motion.div
+          key={location.pathname}
+          initial={arrow && !reduce ? { opacity: 0, x: -12 } : false}
+          animate={{ opacity: 1, x: 0 }}
+          transition={pageSpring}
+        >
+          <AnimatePresence initial={false}>
+            <div key="page" className="min-h-dvh">
+              {outlet}
+            </div>
+          </AnimatePresence>
+        </motion.div>
       ) : (
         <AnimatePresence mode="wait">
           <motion.div

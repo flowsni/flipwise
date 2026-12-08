@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, type Page, test } from '@playwright/test'
 import { openApp, seedDeck, where } from './helpers'
 
 test('«←» is one step back, so the system «назад» does not return to the deck', async ({
@@ -122,4 +122,92 @@ test('text import into a deck shows the new cards, undoes, and drops the undo on
   await page.getByRole('button', { name: 'Назад', exact: true }).click()
   await expect(page.locator('main a[href="#/deck/big"]')).toBeVisible()
   await expect(page.getByRole('button', { name: 'Отменить', exact: true })).toHaveCount(0)
+})
+
+/** Lowest opacity and the «Создать набор» offset from the screen bottom, over every frame. */
+async function watchFrames(page: Page) {
+  await page.evaluate(() => {
+    const w = window as unknown as { __opacity: number; __gaps: number[]; __raf: number }
+    cancelAnimationFrame(w.__raf)
+    w.__opacity = 1
+    w.__gaps = []
+    const tick = () => {
+      const wrapper = document.querySelector('#root > div')
+      if (wrapper) w.__opacity = Math.min(w.__opacity, Number(getComputedStyle(wrapper).opacity))
+      const create = [...document.querySelectorAll('button')].find(
+        (b) =>
+          b.textContent === 'Создать набор' &&
+          getComputedStyle(b.parentElement!).position === 'fixed',
+      )
+      if (create) w.__gaps.push(innerHeight - create.parentElement!.getBoundingClientRect().bottom)
+      w.__raf = requestAnimationFrame(tick)
+    }
+    tick()
+  })
+}
+const frames = (page: Page) =>
+  page.evaluate(() => {
+    const w = window as unknown as { __opacity: number; __gaps: number[] }
+    return { opacity: w.__opacity, gaps: w.__gaps }
+  })
+
+test('«←» slides the page in, the system «назад» does not', async ({ page }) => {
+  await openApp(page)
+  const deck = page.locator('main a[href^="#/deck/"]').first()
+  await deck.click()
+  await expect(page.getByRole('button', { name: 'Назад' })).toBeVisible()
+  await page.waitForTimeout(600)
+
+  await watchFrames(page)
+  await page.getByRole('button', { name: 'Назад' }).click()
+  await expect(deck).toBeVisible()
+  await page.waitForTimeout(600)
+  expect((await frames(page)).opacity).toBeLessThan(1)
+
+  await deck.click()
+  await expect(page.getByRole('button', { name: 'Назад' })).toBeVisible()
+  await page.waitForTimeout(600)
+  await watchFrames(page)
+  await page.goBack()
+  await expect(deck).toBeVisible()
+  await page.waitForTimeout(600)
+  expect((await frames(page)).opacity).toBe(1)
+
+  // «Вперёд» straight after «←» is the system's step too.
+  await deck.click()
+  await page.waitForTimeout(600)
+  await page.getByRole('button', { name: 'Назад' }).click()
+  await expect(deck).toBeVisible()
+  await page.waitForTimeout(330) // the slide is over, the 500 ms window is not
+  await watchFrames(page)
+  await page.goForward()
+  await expect(page.getByRole('button', { name: 'Назад' })).toBeVisible()
+  await page.waitForTimeout(100)
+  expect((await frames(page)).opacity).toBe(1)
+})
+
+test('«←» home keeps the scroll position and «Создать набор» stays at the bottom', async ({
+  page,
+  isMobile,
+}) => {
+  await openApp(page)
+  for (let i = 0; i < 12; i++) await seedDeck(page, `deck${i}`, 1)
+  // Mid-list: at the very bottom the page's bottom and the screen's would coincide.
+  const deck = page.locator('main a[href="#/deck/deck6"]')
+  await deck.scrollIntoViewIfNeeded()
+  const before = await page.evaluate(() => scrollY)
+  expect(before).toBeGreaterThan(0)
+  await deck.click()
+  await page.waitForTimeout(600)
+
+  await watchFrames(page)
+  await page.getByRole('button', { name: 'Назад' }).click()
+  await expect(deck).toBeVisible()
+  await page.waitForTimeout(600)
+  expect(await page.evaluate(() => scrollY)).toBe(before)
+  if (isMobile) {
+    const { gaps } = await frames(page)
+    expect(gaps.length).toBeGreaterThan(0)
+    expect(Math.max(...gaps.map(Math.abs))).toBeLessThan(1)
+  }
 })
