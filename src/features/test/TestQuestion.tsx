@@ -1,6 +1,6 @@
 import { motion, useIsPresent } from 'motion/react'
 import { type RefObject, useEffect } from 'react'
-import { cx, enterSpring } from '@/design'
+import { cx, quickSpring } from '@/design'
 import { SpeakButton } from '@/features/tts/SpeakButton'
 import { t } from '@/i18n/ru'
 import { fitClass } from '@/lib'
@@ -53,10 +53,10 @@ export function TestQuestion({
   return (
     <motion.div
       inert={!isPresent}
-      initial={{ opacity: 0, y: 18 }}
+      initial={{ opacity: 0, y: 8 }}
       animate={{ opacity: 1, y: 0 }}
-      exit={{ opacity: 0, y: -12, transition: { duration: 0.14 } }}
-      transition={enterSpring}
+      exit={{ opacity: 0, transition: { duration: 0.08 } }}
+      transition={quickSpring}
       // Written: the field sits right under the card, above the iPhone keyboard.
       className={cx('flex flex-col gap-6', q.type !== 'written' && 'flex-1')}
     >

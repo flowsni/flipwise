@@ -1,7 +1,7 @@
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import { useState } from 'react'
 import { ScrollRestoration, useLocation, useNavigationType, useOutlet } from 'react-router'
-import { softSpring } from '@/design'
+import { pageSpring } from '@/design'
 
 export function RootLayout() {
   const location = useLocation()
@@ -32,11 +32,11 @@ export function RootLayout() {
           <motion.div
             key={location.pathname}
             initial={
-              reduce ? { opacity: 0 } : study ? { opacity: 0, y: 28 } : { opacity: 0, x: 16 }
+              reduce ? { opacity: 0 } : study ? { opacity: 0, y: 16 } : { opacity: 0, x: 12 }
             }
             animate={{ opacity: 1, x: 0, y: 0 }}
-            exit={reduce ? { opacity: 0 } : { opacity: 0, transition: { duration: 0.12 } }}
-            transition={softSpring}
+            exit={{ opacity: 0, transition: { duration: 0.08 } }}
+            transition={pageSpring}
             className="min-h-dvh"
           >
             {outlet}

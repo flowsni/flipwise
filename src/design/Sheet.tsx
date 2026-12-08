@@ -5,7 +5,7 @@ import { t } from '@/i18n/ru'
 import { IconButton } from './Button'
 import { cx } from './cx'
 import { IconX } from './icons'
-import { spring } from './motion'
+import { sheetSpring, spring } from './motion'
 import { useKeyboardFrame } from './useKeyboardFrame'
 import { useMediaQuery } from './useMediaQuery'
 
@@ -159,7 +159,7 @@ function SheetPanel({
         initial={desktop ? { opacity: 0, scale: 0.96, y: 12 } : { y: '100%' }}
         animate={desktop ? { opacity: 1, scale: 1, y: 0 } : { y: 0 }}
         exit={desktop ? { opacity: 0, scale: 0.97, y: 8 } : { y: '100%' }}
-        transition={spring}
+        transition={desktop ? spring : sheetSpring}
         drag={desktop ? false : 'y'}
         dragListener={false}
         dragControls={dragControls}
