@@ -72,7 +72,7 @@ export const IconButton = forwardRef<HTMLButtonElement, IconButtonProps>(functio
       type={type}
       aria-label={label}
       title={label}
-      whileTap={{ scale: 0.9 }}
+      whileTap={{ scale: 0.94 }}
       transition={pressSpring}
       className={cx(
         'inline-flex shrink-0 items-center justify-center rounded-full transition-colors select-none [-webkit-touch-callout:none] disabled:opacity-40',

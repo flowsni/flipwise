@@ -1,6 +1,6 @@
 import { motion, useAnimate, useReducedMotion } from 'motion/react'
 import { useEffect, useRef } from 'react'
-import { Button, cx, enterSpring, shortcutsBlocked, useWindowKeydown } from '@/design'
+import { Button, cx, quickSpring, shortcutsBlocked, useWindowKeydown } from '@/design'
 import type { Feedback, LearnState } from '@/features/learn/learnEngine'
 import { AnswerFeedback } from '@/features/study/AnswerFeedback'
 import { SpeakButton } from '@/features/tts/SpeakButton'
@@ -83,10 +83,10 @@ export function QuestionView({
 
   return (
     <motion.section
-      initial={{ opacity: 0, y: 18 }}
+      initial={{ opacity: 0, y: 8 }}
       animate={{ opacity: 1, y: 0 }}
-      exit={{ opacity: 0, y: -12, transition: { duration: 0.14 } }}
-      transition={enterSpring}
+      exit={{ opacity: 0, transition: { duration: 0.08 } }}
+      transition={quickSpring}
       className="flex flex-1 flex-col gap-6"
     >
       {question.kind !== 'flashcard' && (

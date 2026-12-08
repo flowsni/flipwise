@@ -92,3 +92,37 @@ test('an empty deck says why Flashcards are unavailable', async ({ page }) => {
   await page.locator('main a[href="#/deck/empty"]').click()
   await expect(page.getByText('Сначала добавьте карточки')).toBeVisible()
 })
+
+test('«Отменить» does not fly the card across under reduced motion', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await openApp(page)
+  await seedDeck(page, 'calm', 3)
+  await page.goto('/#/deck/calm/flashcards')
+  await page.getByRole('button', { name: 'Знаю', exact: true }).click()
+  await expect(page.getByRole('progressbar', { name: '2 из 3' })).toBeVisible()
+  // Wait for the swiped card to unmount: an undo during its exit would reuse that node.
+  await expect(page.locator('[aria-label$="word number 0"]')).toHaveCount(0)
+  await page.evaluate(() => {
+    const w = window as unknown as { __shift: number; __frames: number }
+    w.__shift = 0
+    w.__frames = 0
+    const tick = () => {
+      for (const card of document.querySelectorAll('[aria-label$="word number 0"]')) {
+        const { transform } = getComputedStyle(card.parentElement!)
+        w.__frames++
+        if (transform !== 'none')
+          w.__shift = Math.max(w.__shift, Math.abs(new DOMMatrix(transform).m41))
+      }
+      requestAnimationFrame(tick)
+    }
+    tick()
+  })
+  await page.getByRole('button', { name: 'Отменить последний свайп' }).click()
+  await page.waitForTimeout(500)
+  const seen = await page.evaluate(() => {
+    const w = window as unknown as { __shift: number; __frames: number }
+    return { shift: w.__shift, frames: w.__frames }
+  })
+  expect(seen.frames).toBeGreaterThan(0)
+  expect(seen.shift).toBeLessThan(1)
+})

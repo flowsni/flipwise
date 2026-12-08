@@ -21,7 +21,7 @@ export function RoundSummary({
     <motion.section
       initial={{ opacity: 0, scale: 0.97 }}
       animate={{ opacity: 1, scale: 1 }}
-      exit={{ opacity: 0, transition: { duration: 0.12 } }}
+      exit={{ opacity: 0, transition: { duration: 0.08 } }}
       className="flex flex-1 flex-col justify-center gap-6"
     >
       <div className="text-center">

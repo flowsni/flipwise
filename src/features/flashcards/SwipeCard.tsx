@@ -53,7 +53,7 @@ export const SwipeCard = forwardRef<
   }
 >(function SwipeCard({ card, sides, enterFrom, starred, onSwiped, onExamples, onStar }, ref) {
   const reduce = useReducedMotion()
-  const x = useMotionValue(enterFrom ? enterFrom * 700 : 0)
+  const x = useMotionValue(enterFrom && !reduce ? enterFrom * 700 : 0)
   const rotate = useTransform(x, [-320, 0, 320], [-16, 0, 16])
   const knowOpacity = useTransform(x, [16, 130], [0, 1])
   const learnOpacity = useTransform(x, [-130, -16], [1, 0])
@@ -67,8 +67,9 @@ export const SwipeCard = forwardRef<
   present.current = isPresent
 
   useEffect(() => {
-    if (enterFrom) animate(x, 0, enterSpring)
-  }, [enterFrom, x])
+    // An imperative animate() ignores MotionConfig reducedMotion: check by hand.
+    if (enterFrom && !reduce) animate(x, 0, enterSpring)
+  }, [enterFrom, reduce, x])
 
   const rootRef = useRef<HTMLDivElement>(null)
   const unsubscribe = useRef<() => void>(() => {})

@@ -1,5 +1,4 @@
-import { animate, motion, useMotionValue, useReducedMotion, useTransform } from 'motion/react'
-import { useEffect, useState } from 'react'
+import { type MotionValue, motion, useTransform } from 'motion/react'
 import { ringSpring, softSpring } from './motion'
 
 export function ProgressBar({ value, label }: { value: number; label: string }) {
@@ -23,14 +22,14 @@ export function ProgressBar({ value, label }: { value: number; label: string }) 
   )
 }
 
-/** Circular progress ring. `animateFromZero` replays the fill on mount (summary screens). */
+/** Circular progress ring. With `progress` (0–1) the caller drives the fill instead of `value`. */
 export function Ring({
   value,
   size = 48,
   stroke = 5,
   color = 'var(--fw-coral)',
   track = 'var(--fw-surface-3)',
-  animateFromZero = false,
+  progress,
   children,
 }: {
   value: number
@@ -38,54 +37,47 @@ export function Ring({
   stroke?: number
   color?: string
   track?: string
-  animateFromZero?: boolean
+  progress?: MotionValue<number>
   children?: React.ReactNode
 }) {
   const r = (size - stroke) / 2
   const c = 2 * Math.PI * r
   const pct = Math.max(0, Math.min(1, value))
+  const arc = {
+    cx: size / 2,
+    cy: size / 2,
+    r,
+    stroke: color,
+    strokeWidth: stroke,
+    strokeLinecap: 'round' as const,
+    fill: 'none',
+  }
   return (
     <div className="relative inline-grid place-items-center" style={{ width: size, height: size }}>
       <svg width={size} height={size} className="-rotate-90" aria-hidden="true">
         <circle cx={size / 2} cy={size / 2} r={r} stroke={track} strokeWidth={stroke} fill="none" />
-        <motion.circle
-          cx={size / 2}
-          cy={size / 2}
-          r={r}
-          stroke={color}
-          strokeWidth={stroke}
-          strokeLinecap="round"
-          fill="none"
-          strokeDasharray={c}
-          initial={{ strokeDashoffset: animateFromZero ? c : c * (1 - pct) }}
-          animate={{ strokeDashoffset: c * (1 - pct) }}
-          transition={{ ...ringSpring, delay: animateFromZero ? 0.15 : 0 }}
-        />
+        {progress ? (
+          <DrivenArc {...arc} progress={progress} />
+        ) : (
+          <motion.circle
+            {...arc}
+            strokeDasharray={c}
+            initial={false}
+            animate={{ strokeDashoffset: c * (1 - pct) }}
+            transition={ringSpring}
+          />
+        )}
       </svg>
       {children && <div className="absolute inset-0 grid place-items-center">{children}</div>}
     </div>
   )
 }
 
-export function CountUp({ to, suffix = '' }: { to: number; suffix?: string }) {
-  const reduce = useReducedMotion()
-  const mv = useMotionValue(reduce ? to : 0)
-  const rounded = useTransform(mv, (v) => Math.round(v))
-  const [text, setText] = useState(String(reduce ? to : 0))
-  useEffect(() => rounded.on('change', (v) => setText(String(v))), [rounded])
-  useEffect(() => {
-    if (reduce) {
-      mv.set(to)
-      setText(String(to))
-      return
-    }
-    const controls = animate(mv, to, { duration: 1.1, ease: [0.16, 1, 0.3, 1], delay: 0.15 })
-    return () => controls.stop()
-  }, [to, mv, reduce])
-  return (
-    <span className="tabular-nums">
-      {text}
-      {suffix}
-    </span>
-  )
+function DrivenArc({
+  progress,
+  ...arc
+}: React.ComponentProps<typeof motion.circle> & { progress: MotionValue<number> }) {
+  // A round cap draws a dot even at zero length.
+  const opacity = useTransform(progress, (v) => (v > 0 ? 1 : 0))
+  return <motion.circle {...arc} style={{ pathLength: progress, opacity }} />
 }
