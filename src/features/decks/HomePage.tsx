@@ -5,6 +5,7 @@ import { useSettingsSheet } from '@/app/SettingsContext'
 import { type DeckSummary, useDeckSummaries, useHardCards } from '@/db'
 import {
   Button,
+  cx,
   enterSpring,
   IconButton,
   IconChevronRight,
@@ -23,6 +24,9 @@ import { t } from '@/i18n/ru'
 import { DeckChips } from './DeckChips'
 import { FirstRun } from './FirstRun'
 import { InstallHint } from './InstallHint'
+
+/** With more decks than this the tiles shrink to one line, so the list stays scannable. */
+const COMPACT_FROM = 12
 
 export function HomePage() {
   const decks = useDeckSummaries()
@@ -97,7 +101,7 @@ export function HomePage() {
                   delay: Math.min(i, 8) * 0.04,
                 }}
               >
-                <DeckTile summary={summary} />
+                <DeckTile summary={summary} compact={decks.length > COMPACT_FROM} />
               </motion.li>
             ))}
           </ul>
@@ -125,39 +129,57 @@ export function HomePage() {
   )
 }
 
-function DeckTile({ summary }: { summary: DeckSummary }) {
+function DeckTile({ summary, compact }: { summary: DeckSummary; compact: boolean }) {
   const { deck, cardCount, mastered } = summary
   const pct = cardCount ? mastered / cardCount : 0
   return (
     <MotionLink
       to={`/deck/${deck.id}`}
       {...pressProps}
-      className="raised relative flex flex-col justify-between overflow-hidden rounded-card p-5 select-none [-webkit-touch-callout:none] transition-[translate] outline-offset-4 hover:-translate-y-[3px] sm:min-h-40"
+      className={cx(
+        'raised relative flex overflow-hidden rounded-card select-none [-webkit-touch-callout:none] transition-[translate] outline-offset-4 hover:-translate-y-[3px]',
+        compact
+          ? 'min-h-14 items-center gap-3 px-3.5 py-3'
+          : 'flex-col justify-between p-5 sm:min-h-40',
+      )}
     >
-      <span
-        className="pointer-events-none absolute -top-10 -right-10 size-32 rounded-full bg-coral/10 blur-2xl"
-        aria-hidden="true"
-      />
-      <div className="flex items-start gap-3">
-        <h2
-          dir="auto"
-          className="line-clamp-2 flex-1 text-[1.2rem] leading-snug font-semibold tracking-tight"
-        >
-          {deck.title}
-        </h2>
-        {cardCount > 0 && (
-          <Ring value={pct} size={48} stroke={5}>
-            <span className="text-[0.75rem] font-semibold text-ink-2">
-              {Math.round(pct * 100)}%
-            </span>
-          </Ring>
-        )}
-      </div>
-      <div className="mt-4 flex flex-wrap items-center gap-2 text-[0.9375rem] text-ink-2">
-        <span className="font-medium text-ink">{t.plural.cards(cardCount)}</span>
-        <span aria-hidden="true">·</span>
-        <DeckChips deck={deck} />
-      </div>
+      {compact ? (
+        <>
+          <h2 dir="auto" className="min-w-0 flex-1 truncate font-semibold">
+            {deck.title}
+          </h2>
+          <span className="shrink-0 text-[0.875rem] text-ink-2">{t.plural.cards(cardCount)}</span>
+          {/* An empty deck keeps the ring's place, so the counts stay aligned. */}
+          {cardCount > 0 ? <Ring value={pct} size={32} stroke={4} /> : <span className="size-8" />}
+        </>
+      ) : (
+        <>
+          <span
+            className="pointer-events-none absolute -top-10 -right-10 size-32 rounded-full bg-coral/10 blur-2xl"
+            aria-hidden="true"
+          />
+          <div className="flex items-start gap-3">
+            <h2
+              dir="auto"
+              className="line-clamp-2 flex-1 text-[1.2rem] leading-snug font-semibold tracking-tight"
+            >
+              {deck.title}
+            </h2>
+            {cardCount > 0 && (
+              <Ring value={pct} size={48} stroke={5}>
+                <span className="text-[0.75rem] font-semibold text-ink-2">
+                  {Math.round(pct * 100)}%
+                </span>
+              </Ring>
+            )}
+          </div>
+          <div className="mt-4 flex flex-wrap items-center gap-2 text-[0.9375rem] text-ink-2">
+            <span className="font-medium text-ink">{t.plural.cards(cardCount)}</span>
+            <span aria-hidden="true">·</span>
+            <DeckChips deck={deck} />
+          </div>
+        </>
+      )}
       {cardCount > 0 && <span className="sr-only">{t.home.mastered(mastered, cardCount)}</span>}
     </MotionLink>
   )

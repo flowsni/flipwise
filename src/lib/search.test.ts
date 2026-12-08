@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Card, Deck } from '@/db/types'
-import { groupByDeck, matchesQuery, searchCards } from './search'
+import { groupByDeck, highlightRange, matchesQuery, searchCards, searchDecks } from './search'
 
 const deck = (id: string): Deck => ({
   id,
@@ -79,5 +79,36 @@ describe('matchesQuery', () => {
 
   it('matches everything for an empty query', () => {
     expect(matchesQuery('a', 'б', '  ')).toBe(true)
+  })
+})
+
+describe('searchDecks', () => {
+  const named = ['Мои глаголы', 'Глаголы движения', 'глаголы', 'Еда'].map(deck)
+
+  it('ranks exact, then prefix, then substring matches', () => {
+    expect(searchDecks(named, 'Глаголы').map((d) => d.title)).toEqual([
+      'глаголы',
+      'Глаголы движения',
+      'Мои глаголы',
+    ])
+  })
+
+  it('needs three characters after normalizing', () => {
+    expect(searchDecks(named, 'ед')).toEqual([])
+    expect(searchDecks(named, '  а,  ')).toEqual([])
+    expect(searchDecks(named, 'еда').map((d) => d.title)).toEqual(['Еда'])
+  })
+})
+
+describe('highlightRange', () => {
+  it('ignores case and ё/е', () => {
+    expect(highlightRange('Boarding pass', ' PASS ')).toEqual([9, 13])
+    expect(highlightRange('Ёлка', 'елк')).toEqual([0, 3])
+  })
+
+  it('returns null without a match, a query or stable indexes', () => {
+    expect(highlightRange('pass', 'талон')).toBeNull()
+    expect(highlightRange('pass', '  ')).toBeNull()
+    expect(highlightRange('İstanbul', 'stan')).toBeNull()
   })
 })

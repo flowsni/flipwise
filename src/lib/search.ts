@@ -61,6 +61,31 @@ export function groupByDeck(hits: readonly SearchHit[]): SearchGroup[] {
   return [...groups.values()]
 }
 
+const MIN_DECK_QUERY = 3
+
+export function searchDecks(decks: readonly Deck[], query: string): Deck[] {
+  const q = normalize(query)
+  if (q.length < MIN_DECK_QUERY) return []
+  return decks
+    .map((deck) => ({ deck, rank: rankOf(q, normalize(deck.title), '') }))
+    .filter((h) => h.rank >= 0)
+    .sort((a, b) => a.rank - b.rank)
+    .map((h) => h.deck)
+}
+
+const fold = (s: string) => s.toLowerCase().replaceAll('ё', 'е')
+
+// shortcut: diacritics/punctuation (café vs cafe) are found but not highlighted; map normalize
+// indexes back to the original if anyone complains.
+export function highlightRange(text: string, query: string): [number, number] | null {
+  const q = fold(query.trim())
+  const folded = fold(text)
+  // 'İ' lowercases to two characters, which would shift every index after it.
+  if (!q || folded.length !== text.length) return null
+  const start = folded.indexOf(q)
+  return start < 0 ? null : [start, start + q.length]
+}
+
 export function matchesQuery(term: string, definition: string, query: string): boolean {
   const q = normalize(query)
   if (!q) return true

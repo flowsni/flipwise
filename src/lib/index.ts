@@ -33,7 +33,13 @@ export type { Language } from './languages'
 export { englishLanguageName, LANGUAGES, languageName, speechSample } from './languages'
 export { MAX_CARDS, MAX_TITLE } from './limits'
 export type { SearchGroup, SearchHit } from './search'
-export { groupByDeck, matchesQuery, searchCards } from './search'
+export {
+  groupByDeck,
+  highlightRange,
+  matchesQuery,
+  searchCards,
+  searchDecks,
+} from './search'
 export type { Rng } from './shuffle'
 export { seededRng, shuffle } from './shuffle'
 export { getSetting, setSetting, useSetting } from './storage'
