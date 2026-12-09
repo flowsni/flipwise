@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useDeckLanguages } from '@/db'
 import { Field, IconButton, IconPlay, Select, useFieldId } from '@/design'
-import { speak, ttsSupported, voicesFor } from '@/features/tts/speak'
+import { speak, ttsSupported, voiceLabel, voicesFor } from '@/features/tts/speak'
 import { t } from '@/i18n/ru'
 import { languageName, speechSample, useSetting } from '@/lib'
 import { Section } from './Section'
@@ -47,15 +47,18 @@ function VoiceRow({
 }) {
   const id = useFieldId('voice')
   const list = voicesFor(lang)
+  const labels = list.map(voiceLabel)
+  // The bracket the short label drops may be the only difference («Ava» / «Ava (Premium)»).
+  const unique = (i: number) => labels.indexOf(labels[i]!) === labels.lastIndexOf(labels[i]!)
   return (
     <Field id={id} label={t.settings.voiceFor(languageName(lang))}>
       <div className="flex gap-2">
         <div className="flex-1">
           <Select id={id} value={value} onChange={(e) => onChange(e.target.value)}>
             <option value="">{t.settings.voiceAuto}</option>
-            {list.map((v) => (
+            {list.map((v, i) => (
               <option key={v.voiceURI} value={v.voiceURI}>
-                {v.name}
+                {unique(i) ? labels[i] : v.name}
               </option>
             ))}
           </Select>

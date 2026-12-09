@@ -39,6 +39,9 @@ export function AiSection({ autoFocus }: { autoFocus: boolean }) {
   const storedModel = provider ? (ai.models[provider] ?? '') : ''
   const isCustom = !!info && !!storedModel && !info.models.some((m) => m.id === storedModel)
   const [customMode, setCustomMode] = useState(isCustom)
+  const note = info?.models.find((m) => m.id === ai.model)?.note
+  const modelHint =
+    customMode || !note ? undefined : note === 'cheap' ? t.settings.cheap : t.settings.strong
 
   // Reset the model picker and check status when switching providers.
   // biome-ignore lint/correctness/useExhaustiveDependencies: provider is the trigger
@@ -60,7 +63,7 @@ export function AiSection({ autoFocus }: { autoFocus: boolean }) {
           value={provider ?? ''}
           onChange={(e) => ai.setProvider((e.target.value || null) as ProviderId | null)}
         >
-          <option value="">—</option>
+          <option value="">{t.settings.noProvider}</option>
           {PROVIDERS.map((p) => (
             <option key={p.id} value={p.id}>
               {p.label}
@@ -109,7 +112,7 @@ export function AiSection({ autoFocus }: { autoFocus: boolean }) {
             </div>
           </Field>
 
-          <Field id={ids.model} label={t.settings.model}>
+          <Field id={ids.model} label={t.settings.model} hint={modelHint}>
             <Select
               id={ids.model}
               value={customMode ? CUSTOM : ai.model}
@@ -125,7 +128,7 @@ export function AiSection({ autoFocus }: { autoFocus: boolean }) {
             >
               {info.models.map((m) => (
                 <option key={m.id} value={m.id}>
-                  {m.id} — {m.note === 'cheap' ? t.settings.cheap : t.settings.strong}
+                  {m.id}
                 </option>
               ))}
               <option value={CUSTOM}>{t.settings.customModel}</option>

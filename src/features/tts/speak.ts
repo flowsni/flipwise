@@ -27,6 +27,18 @@ export function voicesFor(lang: string): SpeechSynthesisVoice[] {
     .filter((v) => v.lang.toLowerCase().replace('_', '-').split('-')[0] === base)
 }
 
+/** «Eddy (английский (Великобритания))» + en-GB → «Eddy · Великобритания». */
+export function voiceLabel({ name, lang }: { name: string; lang: string }): string {
+  const base = name.replace(/\s*\(.*\)\s*$/, '') || name
+  try {
+    const region = new Intl.Locale(lang.replace('_', '-')).region
+    const country = region && new Intl.DisplayNames(['ru'], { type: 'region' }).of(region)
+    return country ? `${base} · ${country}` : base
+  } catch {
+    return base
+  }
+}
+
 function pickVoice(lang: string): SpeechSynthesisVoice | undefined {
   const voices = voicesFor(lang)
   const chosen = getSetting<Record<string, string>>('tts.voice', {})[lang]
