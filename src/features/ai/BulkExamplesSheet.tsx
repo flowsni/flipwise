@@ -9,6 +9,7 @@ import type { AiErrorCode } from './errors'
 import { LevelPicker } from './LevelPicker'
 import { NoKey } from './NoKey'
 import { useAiSettings } from './settings'
+import { useSettingsDetour } from './useSettingsDetour'
 
 type Which = 'missing' | 'all'
 
@@ -31,9 +32,16 @@ export function BulkExamplesSheet({
     abortRef.current?.abort()
     onClose()
   }
+  const { hidden, toSettings } = useSettingsDetour()
   return (
-    <Sheet open={open} onClose={close} title={t.bulk.title}>
-      <BulkBody deck={deck} cards={cards} onClose={close} abortRef={abortRef} />
+    <Sheet open={open && !hidden} onClose={close} title={t.bulk.title}>
+      <BulkBody
+        deck={deck}
+        cards={cards}
+        onClose={close}
+        onSettings={toSettings}
+        abortRef={abortRef}
+      />
     </Sheet>
   )
 }
@@ -42,11 +50,13 @@ function BulkBody({
   deck,
   cards,
   onClose,
+  onSettings,
   abortRef,
 }: {
   deck: Deck
   cards: Card[]
   onClose: () => void
+  onSettings: () => void
   abortRef: RefObject<AbortController | null>
 }) {
   const ai = useAiSettings()
@@ -65,7 +75,7 @@ function BulkBody({
   // «Остановить» appears where «Сгенерировать» was: a double tap must not stop the run at once.
   const startedAt = useRef(0)
 
-  if (!ai.ready || !ai.provider) return <NoKey onClose={onClose} />
+  if (!ai.ready || !ai.provider) return <NoKey onSettings={onSettings} />
   const provider = ai.provider
 
   const targetCount = which === 'all' ? cards.length : missingCount
@@ -187,7 +197,7 @@ function BulkBody({
       />
 
       {error && (
-        <AiErrorBox code={error.code} onClose={onClose}>
+        <AiErrorBox code={error.code} onSettings={onSettings}>
           {error.saved > 0 && <p className="text-ink-2">{t.bulk.savedSoFar(error.saved)}</p>}
         </AiErrorBox>
       )}

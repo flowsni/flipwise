@@ -23,6 +23,7 @@ import { Marked } from './Marked'
 import { NoKey } from './NoKey'
 import { isMonolingual, stripMarks } from './prompt'
 import { useAiSettings } from './settings'
+import { useSettingsDetour } from './useSettingsDetour'
 
 export function ExamplesSheet({
   card,
@@ -33,9 +34,10 @@ export function ExamplesSheet({
   deck: Deck
   onClose: () => void
 }) {
+  const { hidden, toSettings } = useSettingsDetour()
   return (
-    <Sheet open={!!card} onClose={onClose} title={card ? card.term : t.examples.title}>
-      {card && <ExamplesBody key={card.id} card={card} deck={deck} onClose={onClose} />}
+    <Sheet open={!!card && !hidden} onClose={onClose} title={card ? card.term : t.examples.title}>
+      {card && <ExamplesBody key={card.id} card={card} deck={deck} onSettings={toSettings} />}
     </Sheet>
   )
 }
@@ -43,11 +45,11 @@ export function ExamplesSheet({
 function ExamplesBody({
   card: initialCard,
   deck,
-  onClose,
+  onSettings,
 }: {
   card: Card
   deck: Deck
-  onClose: () => void
+  onSettings: () => void
 }) {
   // Read the card live: generated, regenerated or deleted examples must show up immediately.
   const card = useLiveQuery(() => db.cards.get(initialCard.id), [initialCard.id]) ?? initialCard
@@ -110,7 +112,7 @@ function ExamplesBody({
     return () => abortRef.current?.abort()
   }, [])
 
-  if (!ai.ready && !examples) return <NoKey onClose={onClose} />
+  if (!ai.ready && !examples) return <NoKey onSettings={onSettings} />
 
   return (
     <div className="flex flex-col gap-4">
@@ -129,7 +131,9 @@ function ExamplesBody({
 
       <div aria-live="polite" aria-busy={loading} className="flex flex-col gap-3">
         {loading && <Skeleton />}
-        {!loading && error && <AiErrorBox code={error} onRetry={generate} onClose={onClose} />}
+        {!loading && error && (
+          <AiErrorBox code={error} onRetry={generate} onSettings={onSettings} />
+        )}
         {!loading &&
           examples?.items.map((item, i) => (
             <ExampleRow

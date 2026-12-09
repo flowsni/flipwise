@@ -1,5 +1,4 @@
 import type { ReactNode } from 'react'
-import { useSettingsSheet } from '@/app/SettingsContext'
 import { Button } from '@/design'
 import { t } from '@/i18n/ru'
 import type { AiErrorCode } from './errors'
@@ -16,16 +15,14 @@ export function aiErrorMessage(code: AiErrorCode): string {
 export function AiErrorBox({
   code,
   onRetry,
-  onClose,
+  onSettings,
   children,
 }: {
   code: AiErrorCode
   onRetry?: () => void
-  /** Closes the surrounding sheet before the settings open. */
-  onClose: () => void
+  onSettings: () => void
   children?: ReactNode
 }) {
-  const settings = useSettingsSheet()
   const toSettings = SETTINGS_ERRORS.includes(code)
   return (
     <div className="flex flex-col items-start gap-3 rounded-2xl bg-bad-soft p-4" role="alert">
@@ -39,14 +36,7 @@ export function AiErrorBox({
             </Button>
           )}
           {toSettings && (
-            <Button
-              size="sm"
-              variant={onRetry ? 'ghost' : 'raised'}
-              onClick={() => {
-                onClose()
-                settings.open('ai')
-              }}
-            >
+            <Button size="sm" variant={onRetry ? 'ghost' : 'raised'} onClick={onSettings}>
               {t.examples.openSettings}
             </Button>
           )}

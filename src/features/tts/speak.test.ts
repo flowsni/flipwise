@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { voicesFor } from './speak'
+import { voiceLabel, voicesFor } from './speak'
 
 afterEach(() => vi.unstubAllGlobals())
 
@@ -18,5 +18,22 @@ describe('voicesFor', () => {
       ],
     })
     expect(voicesFor('en').map((v) => v.name)).toEqual(['Samantha'])
+  })
+})
+
+describe('voiceLabel', () => {
+  const region = (r: string) => new Intl.DisplayNames(['ru'], { type: 'region' }).of(r)
+  it('drops the bracketed tail and adds the region', () => {
+    expect(voiceLabel({ name: 'Eddy (английский (Великобритания))', lang: 'en-GB' })).toBe(
+      `Eddy · ${region('GB')}`,
+    )
+  })
+  it('keeps the bare name without a region or on a bad tag', () => {
+    expect(voiceLabel({ name: 'Eddy (x)', lang: 'en' })).toBe('Eddy')
+    expect(voiceLabel({ name: 'Eddy', lang: '' })).toBe('Eddy')
+  })
+  it('reads the region from script and underscore tags', () => {
+    expect(voiceLabel({ name: 'Ting', lang: 'zh-Hans-CN' })).toBe(`Ting · ${region('CN')}`)
+    expect(voiceLabel({ name: 'Eddy', lang: 'en_gb' })).toBe(`Eddy · ${region('GB')}`)
   })
 })

@@ -16,6 +16,9 @@ const FOCUSABLE =
  * Bottom sheet on phones, centered dialog on larger screens.
  * Traps focus, closes on Escape / backdrop / drag down, restores focus on close.
  */
+let openSheets = 0
+let savedOverflow = ''
+
 export function Sheet({
   open,
   onClose,
@@ -80,9 +83,11 @@ function SheetPanel({
     first?.focus({ preventScroll: true })
     // Keep screen readers inside the dialog.
     const root = document.getElementById('root')
-    root?.setAttribute('inert', '')
-    const { overflow } = document.body.style
-    document.body.style.overflow = 'hidden'
+    if (openSheets++ === 0) {
+      root?.setAttribute('inert', '')
+      savedOverflow = document.body.style.overflow
+      document.body.style.overflow = 'hidden'
+    }
 
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
@@ -110,7 +115,9 @@ function SheetPanel({
     document.addEventListener('keydown', onKey, true)
     return () => {
       document.removeEventListener('keydown', onKey, true)
-      document.body.style.overflow = overflow
+      // Sheets overlap while one exits and another enters: only the last one out restores the page.
+      if (--openSheets > 0) return
+      document.body.style.overflow = savedOverflow
       root?.removeAttribute('inert')
       previouslyFocused?.focus?.({ preventScroll: true })
     }
