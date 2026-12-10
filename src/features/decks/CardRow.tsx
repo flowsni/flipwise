@@ -5,6 +5,7 @@ import type { Card, Deck } from '@/db'
 import { cx, IconSparkles } from '@/design'
 import { t } from '@/i18n/ru'
 import { hasExamples, highlightRange } from '@/lib'
+import { SpeakableTerm } from './SpeakableTerm'
 
 /** The block that holds a list of `CardRow`s; its corners must match the first/last row's. */
 export const cardListClass = 'flex flex-col rounded-2xl border border-line bg-surface'
@@ -25,7 +26,7 @@ export function Highlight({ text, query }: { text: string; query?: string }) {
 
 /**
  * One card in a list: term and definition, plus whatever actions the screen needs
- * (the deck page opens examples on tap and adds actions; search and «Трудные слова» link to the
+ * (the deck page speaks the term on tap and adds actions; search and «Трудные слова» link to the
  * card instead). The rows of a list are separated by dividers inside one rounded block, which the
  * parent `<ul>` draws.
  */
@@ -33,7 +34,7 @@ export function CardRow({
   card,
   deck,
   to,
-  onSelect,
+  speakLang,
   highlighted,
   highlight,
   meta,
@@ -42,7 +43,8 @@ export function CardRow({
   card: Card
   deck: Deck
   to?: string
-  onSelect?: () => void
+  /** Deck page: the term speaks on tap in this language. */
+  speakLang?: string
   highlighted?: boolean
   /** Search query to mark in the term and definition. */
   highlight?: string
@@ -50,23 +52,42 @@ export function CardRow({
   children?: ReactNode
 }) {
   const has = hasExamples(card)
+  const term = (
+    <>
+      <Highlight text={card.term} query={highlight} />
+      {/* On the deck page the ✨ button shows this instead. */}
+      {has && !speakLang && (
+        <IconSparkles
+          size={14}
+          role="img"
+          aria-hidden={false}
+          aria-label={t.examples.has}
+          fill="currentColor"
+          className="ms-1.5 inline-block align-[-1px] text-primary"
+        />
+      )}
+    </>
+  )
   const text = (
     <>
-      <span className="grid gap-0.5 sm:grid-cols-[2fr_3fr] sm:gap-4">
-        <span className="text-start font-semibold wrap-anywhere" lang={deck.termLang} dir="auto">
-          <Highlight text={card.term} query={highlight} />
-          {has && (
-            <IconSparkles
-              size={14}
-              role="img"
-              aria-hidden={false}
-              aria-label={t.examples.has}
-              fill="currentColor"
-              className="ms-1.5 inline-block align-[-1px] text-primary"
-            />
+      <span className={cx('grid sm:grid-cols-[2fr_3fr] sm:gap-4', speakLang ? 'gap-0' : 'gap-0.5')}>
+        {speakLang ? (
+          <SpeakableTerm term={card.term} lang={speakLang}>
+            {term}
+          </SpeakableTerm>
+        ) : (
+          <span className="text-start font-semibold wrap-anywhere" lang={deck.termLang} dir="auto">
+            {term}
+          </span>
+        )}
+        <span
+          className={cx(
+            'text-start wrap-anywhere text-ink-2',
+            speakLang && 'pb-2.5 select-text sm:py-3',
           )}
-        </span>
-        <span className="text-start wrap-anywhere text-ink-2" lang={deck.defLang} dir="auto">
+          lang={deck.defLang}
+          dir="auto"
+        >
           <Highlight text={card.definition} query={highlight} />
         </span>
       </span>
@@ -91,29 +112,8 @@ export function CardRow({
         >
           {text}
         </Link>
-      ) : onSelect ? (
-        // Not a <button>: its text can't be selected. No press animation or `active:` style either:
-        // they would flash when a scroll starts on the row. Dragging to select text must not open the
-        // sheet (a double click still does: its first click arrives before anything is selected).
-        // biome-ignore lint/a11y/useSemanticElements: a <button> can't have its text selected
-        <div
-          role="button"
-          tabIndex={0}
-          onClick={() => {
-            if (!window.getSelection()?.toString()) onSelect()
-          }}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter' || e.key === ' ') {
-              e.preventDefault()
-              onSelect()
-            }
-          }}
-          className="-my-2 -ml-4 block min-w-0 flex-1 cursor-pointer rounded-l-2xl py-3 pl-4 text-start select-text hover:text-ink"
-        >
-          {text}
-        </div>
       ) : (
-        <div className="min-w-0 flex-1 py-1">{text}</div>
+        <div className={cx('min-w-0 flex-1', speakLang ? '-my-2' : 'py-1')}>{text}</div>
       )}
       {children}
     </motion.li>

@@ -1,14 +1,16 @@
 import { useEffect, useState } from 'react'
 import { useDeckLanguages } from '@/db'
-import { Field, IconButton, IconPlay, Select, useFieldId } from '@/design'
+import { Checkbox, Field, IconButton, IconPlay, Select, useFieldId } from '@/design'
 import { speak, ttsSupported, voiceLabel, voicesFor } from '@/features/tts/speak'
 import { t } from '@/i18n/ru'
 import { languageName, speechSample, useSetting } from '@/lib'
+import { RecordingCredits } from './RecordingCredits'
 import { Section } from './Section'
 
 export function SpeechSection() {
   const langs = useDeckLanguages()
   const [voices, setVoices] = useSetting<Record<string, string>>('tts.voice', {})
+  const [recordings, setRecordings] = useSetting('tts.recordings', true)
   const [, force] = useState(0)
 
   useEffect(() => {
@@ -19,19 +21,29 @@ export function SpeechSection() {
     return () => speechSynthesis.removeEventListener('voiceschanged', onChange)
   }, [])
 
-  if (!ttsSupported()) return null
-
   return (
     <Section title={t.settings.speech} id="settings-speech">
-      {langs.length === 0 && <p className="text-ink-2">{t.settings.noVoices}</p>}
-      {langs.map((lang) => (
-        <VoiceRow
-          key={lang}
-          lang={lang}
-          value={voices[lang] ?? ''}
-          onChange={(v) => setVoices({ ...voices, [lang]: v })}
-        />
-      ))}
+      <div>
+        <Checkbox checked={recordings} onChange={setRecordings}>
+          {t.settings.recordings}
+        </Checkbox>
+        <p className="ps-10 text-sm text-ink-2">{t.settings.recordingsHint}</p>
+      </div>
+      {ttsSupported() && (
+        <>
+          <p className="text-ink-2">{t.settings.systemVoiceHint}</p>
+          {langs.length === 0 && <p className="text-ink-2">{t.settings.noVoices}</p>}
+          {langs.map((lang) => (
+            <VoiceRow
+              key={lang}
+              lang={lang}
+              value={voices[lang] ?? ''}
+              onChange={(v) => setVoices({ ...voices, [lang]: v })}
+            />
+          ))}
+        </>
+      )}
+      <RecordingCredits />
     </Section>
   )
 }

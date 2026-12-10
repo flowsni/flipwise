@@ -370,7 +370,7 @@ test('revealing an example translation grows the row smoothly, hiding shrinks it
   })
   await page.reload()
   await page.goto('/#/deck/ex')
-  await page.locator('[data-card] [role="button"]').first().click()
+  await page.locator('[data-card] button[aria-label^="Есть примеры"]').first().click()
   await expect(page.getByRole('dialog')).toHaveCSS('transform', 'none')
   const row = page.getByRole('dialog').locator('button[aria-expanded]').locator('..')
   await expect(row).toHaveCSS('opacity', '1')

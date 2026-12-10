@@ -98,7 +98,7 @@ test('replacement from a deck goes home and offers a focused undo after the sett
   await seedDeck(page, 'old', 2)
   const before = await deckIds(page)
   await page.locator('a[href="#/deck/old"]').click()
-  await page.locator('[data-card="old0"] [role="button"]').click()
+  await page.locator('[data-card="old0"] button[aria-label^="Примеры"]').click()
   await page.getByRole('button', { name: 'Открыть настройки' }).click()
   await expect(page.getByRole('dialog')).toHaveCount(1)
   await selectBackup(page, ['new'])
