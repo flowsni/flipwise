@@ -1,4 +1,5 @@
 import { getSetting } from '@/lib'
+import { canLookUp, findRecording, recordingsAvailable } from './recordings'
 
 export function ttsSupported(): boolean {
   return typeof window !== 'undefined' && 'speechSynthesis' in window
@@ -39,24 +40,127 @@ export function voiceLabel({ name, lang }: { name: string; lang: string }): stri
   }
 }
 
-function pickVoice(lang: string): SpeechSynthesisVoice | undefined {
-  const voices = voicesFor(lang)
-  const chosen = getSetting<Record<string, string>>('tts.voice', {})[lang]
-  return (
-    voices.find((v) => v.voiceURI === chosen) ??
-    voices.find((v) => v.localService && /premium|enhanced|natural/i.test(v.name)) ??
-    voices.find((v) => v.default) ??
-    voices[0]
-  )
+const QUALITY = /natural|premium|enhanced|google/i
+
+/** Best first: the user's choice, the exact locale, a high-quality voice, an on-device one, the default. */
+export function rankVoices<
+  V extends Pick<SpeechSynthesisVoice, 'voiceURI' | 'name' | 'lang' | 'localService' | 'default'>,
+>(voices: V[], lang: string, chosen?: string): V[] {
+  const exact = lang.toLowerCase().replace('_', '-')
+  const score = (v: V) =>
+    (v.voiceURI === chosen ? 16 : 0) +
+    (v.lang.toLowerCase().replace('_', '-') === exact ? 8 : 0) +
+    (QUALITY.test(v.name) ? 4 : 0) +
+    (v.localService ? 2 : 0) +
+    (v.default ? 1 : 0)
+  return [...voices].sort((a, b) => score(b) - score(a))
 }
 
-export function speak(text: string, lang: string): void {
-  if (!ttsSupported() || !text.trim()) return
+const pickVoice = (lang: string) =>
+  rankVoices(voicesFor(lang), lang, getSetting<Record<string, string>>('tts.voice', {})[lang])[0]
+
+// A tiny silent mp3: playing it inside the tap unlocks the shared <audio> for the play() that
+// follows an await (iOS Safari only allows play() during a gesture).
+const SILENT =
+  'data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAAAPAAADTGF2ZjU2LjM2LjEwMAAAAAAAAAAAAAAA//OEAAAAAAAAAAAAAAAAAAAAAAAASW5mbwAAAA8AAAAEAAABIADAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDV1dXV1dXV1dXV1dXV1dXV1dXV1dXV1dXV6urq6urq6urq6urq6urq6urq6urq6urq6v////////////////////////////////8AAAAATGF2YzU2LjQxAAAAAAAAAAAAAAAAJAAAAAAAAAAAASDs90hvAAAAAAAAAAAAAAAAAAAA//MUZAAAAAGkAAAAAAAAA0gAAAAATEFN//MUZAMAAAGkAAAAAAAAA0gAAAAARTMu//MUZAYAAAGkAAAAAAAAA0gAAAAAOTku//MUZAkAAAGkAAAAAAAAA0gAAAAANVVV'
+
+let audio: HTMLAudioElement | undefined
+let objectUrl = ''
+let call = 0
+let finish: (() => void) | undefined
+let speechUnlocked = false
+let voicesWaited = false
+
+function settle() {
+  const f = finish
+  finish = undefined
+  f?.()
+}
+
+// Resolves the pending promise itself: after cancel() iOS often fires no `end` event.
+export function stopSpeaking(): void {
+  call++
+  audio?.pause()
+  if (ttsSupported()) speechSynthesis.cancel()
+  settle()
+}
+
+function say(text: string, lang: string, id: number, onStart?: () => void) {
+  if (id !== call) return
+  if (!ttsSupported()) return settle()
+  if (!voicesWaited && speechSynthesis.getVoices().length === 0) {
+    // Chrome loads voices asynchronously; wait for them once.
+    voicesWaited = true
+    const go = () => {
+      speechSynthesis.removeEventListener('voiceschanged', go)
+      clearTimeout(timer)
+      say(text, lang, id, onStart)
+    }
+    const timer = setTimeout(go, 500)
+    speechSynthesis.addEventListener('voiceschanged', go)
+    return
+  }
   speechSynthesis.cancel()
-  const u = new SpeechSynthesisUtterance(text.replace(/\[\[|\]\]/g, ''))
+  const u = new SpeechSynthesisUtterance(text)
   u.lang = lang
   const voice = pickVoice(lang)
   if (voice) u.voice = voice
   u.rate = 0.95
+  u.onstart = () => id === call && onStart?.()
+  u.onend = u.onerror = () => id === call && settle()
   speechSynthesis.speak(u)
+}
+
+function unlock() {
+  audio ??= new Audio()
+  audio.src = SILENT
+  // Changing src below interrupts this play() with an AbortError.
+  audio.play().catch(() => {})
+  if (!speechUnlocked && ttsSupported()) {
+    speechUnlocked = true
+    const u = new SpeechSynthesisUtterance(' ')
+    u.volume = 0
+    speechSynthesis.speak(u)
+  }
+}
+
+function play(blob: Blob, text: string, lang: string, id: number, onStart?: () => void) {
+  audio ??= new Audio()
+  const a = audio
+  let fell = false
+  const fallback = () => {
+    if (id !== call || fell) return
+    fell = true
+    say(text, lang, id, onStart)
+  }
+  if (objectUrl) URL.revokeObjectURL(objectUrl)
+  objectUrl = URL.createObjectURL(blob)
+  a.src = objectUrl
+  a.onplaying = () => id === call && onStart?.()
+  a.onended = () => id === call && !fell && settle()
+  a.onerror = fallback
+  a.play().catch(fallback)
+}
+
+/**
+ * Plays a native speaker's recording when there is one, the system voice otherwise. Resolves when
+ * the sound ends or is stopped; a new call stops the previous one. `onStart` fires when sound begins.
+ * Call it synchronously from the tap: the unlock below must run inside the gesture.
+ */
+export function speak(text: string, lang: string, onStart?: () => void): Promise<void> {
+  const clean = text.replace(/\[\[|\]\]/g, '').trim()
+  stopSpeaking()
+  if (!clean) return Promise.resolve()
+  const id = call
+  return new Promise<void>((resolve) => {
+    finish = resolve
+    // Sentences and samples never have a recording: keep them inside the tap, as before.
+    if (!recordingsAvailable(lang) || !canLookUp(clean)) return say(clean, lang, id, onStart)
+    unlock()
+    findRecording(clean, lang).then((found) => {
+      if (id !== call) return
+      if (found) play(found.blob, clean, lang, id, onStart)
+      else say(clean, lang, id, onStart)
+    })
+  })
 }

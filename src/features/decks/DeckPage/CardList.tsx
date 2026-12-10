@@ -4,7 +4,9 @@ import { useNavigate } from 'react-router'
 import { type Card, type Deck, type Progress, toggleStar } from '@/db'
 import {
   Button,
+  cx,
   EmptyState,
+  IconButton,
   IconEdit,
   IconSparkles,
   IconTrash,
@@ -13,8 +15,8 @@ import {
 } from '@/design'
 import { CardRow, cardListClass } from '@/features/decks/CardRow'
 import { StarButton } from '@/features/decks/StarButton'
-import { SpeakButton } from '@/features/tts/SpeakButton'
 import { t } from '@/i18n/ru'
+import { hasExamples } from '@/lib'
 
 export function CardList({
   deck,
@@ -102,23 +104,18 @@ const DeckCardItem = memo(function DeckCardItem({
   onDelete: (card: Card) => void
 }) {
   return (
-    <CardRow card={card} deck={deck} onSelect={() => onExamples(card)} highlighted={highlighted}>
+    <CardRow card={card} deck={deck} speakLang={deck.termLang} highlighted={highlighted}>
       <StarButton
         term={card.term}
         starred={starred}
         onToggle={() => toggleStar(card.id, deck.id)}
       />
-      <SpeakButton text={card.term} lang={deck.termLang} />
+      <ExamplesButton term={card.term} has={hasExamples(card)} onOpen={() => onExamples(card)} />
       <Menu
         label={`${t.app.more}: ${card.term}`}
         sections={[
           {
             items: [
-              {
-                label: t.examples.button,
-                icon: <IconSparkles />,
-                onSelect: () => onExamples(card),
-              },
               {
                 label: t.deck.deleteCard,
                 icon: <IconTrash />,
@@ -132,3 +129,20 @@ const DeckCardItem = memo(function DeckCardItem({
     </CardRow>
   )
 })
+
+/** Styled like `StarButton`: outline without examples, filled `text-primary` with them. */
+function ExamplesButton({ term, has, onOpen }: { term: string; has: boolean; onOpen: () => void }) {
+  return (
+    <IconButton
+      label={has ? t.examples.openHas(term) : t.examples.open(term)}
+      size="sm"
+      className={cx(has ? 'text-primary hover:text-primary' : 'text-ink-3')}
+      onClick={(e) => {
+        e.stopPropagation()
+        onOpen()
+      }}
+    >
+      <IconSparkles size={18} fill={has ? 'currentColor' : 'none'} />
+    </IconButton>
+  )
+}
