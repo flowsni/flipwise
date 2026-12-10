@@ -8,10 +8,43 @@ vi.mock('./recordings', () => ({
   findRecording: () => Promise.resolve(found.value),
 }))
 
+const cloud = vi.hoisted(() => ({ on: false, blob: null as Blob | null, asked: [] as string[] }))
+vi.mock('./cloud', () => ({
+  cloudAvailable: () => cloud.on,
+  findCloudVoice: (text: string) => {
+    cloud.asked.push(text)
+    return Promise.resolve(cloud.blob)
+  },
+}))
+
 afterEach(() => {
   vi.unstubAllGlobals()
+  vi.restoreAllMocks()
   found.value = null
+  Object.assign(cloud, { on: false, blob: null, asked: [] })
 })
+
+function stubAudio() {
+  const played: string[] = []
+  vi.spyOn(URL, 'createObjectURL').mockImplementation((b) => (b as Blob).type)
+  vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {})
+  vi.stubGlobal(
+    'Audio',
+    class {
+      src = ''
+      onended?: () => void
+      play = () => {
+        if (!this.src.startsWith('data:')) {
+          played.push(this.src)
+          setTimeout(() => this.onended?.())
+        }
+        return Promise.resolve()
+      }
+      pause() {}
+    },
+  )
+  return played
+}
 
 function stubSpeech() {
   const spoken: { text: string; onend?: () => void }[] = []
@@ -83,6 +116,55 @@ describe('speak', () => {
     await vi.waitFor(() => expect(spoken.map((u) => u.text)).toContain('apple'))
     spoken.find((u) => u.text === 'apple')?.onend?.()
     await done
+  })
+})
+
+describe('speak with an AI voice', () => {
+  // The shared <audio> lives in the module: a fresh module per test gets the stubbed Audio.
+  const fresh = async () => {
+    vi.resetModules()
+    return (await import('./speak')).speak
+  }
+  it('plays the AI clip when there is no recording', async () => {
+    stubSpeech()
+    const played = stubAudio()
+    cloud.on = true
+    cloud.blob = new Blob([], { type: 'audio/ai' })
+    await (await fresh())('¿Dónde está la estación?', 'es')
+    expect(played).toEqual(['audio/ai'])
+  })
+
+  it('asks the AI first and plays its clip over a recording', async () => {
+    stubSpeech()
+    vi.stubGlobal('caches', {})
+    const played = stubAudio()
+    cloud.on = true
+    cloud.blob = new Blob([], { type: 'audio/ai' })
+    found.value = { rec: {}, blob: new Blob([], { type: 'audio/rec' }) }
+    await (await fresh())('apple', 'en')
+    expect(played).toEqual(['audio/ai'])
+  })
+
+  it('plays the recording when the AI gives nothing', async () => {
+    stubSpeech()
+    vi.stubGlobal('caches', {})
+    const played = stubAudio()
+    cloud.on = true
+    found.value = { rec: {}, blob: new Blob([], { type: 'audio/rec' }) }
+    await (await fresh())('apple', 'en')
+    expect(played).toEqual(['audio/rec'])
+    expect(cloud.asked).toEqual(['apple'])
+  })
+
+  it('falls back to the system voice when the AI gives nothing', async () => {
+    const spoken = stubSpeech()
+    stubAudio()
+    cloud.on = true
+    const done = speak('hola amigo', 'es')
+    await vi.waitFor(() => expect(spoken.map((u) => u.text)).toContain('hola amigo'))
+    spoken.find((u) => u.text === 'hola amigo')?.onend?.()
+    await done
+    expect(cloud.asked).toEqual(['hola amigo'])
   })
 })
 

@@ -1,4 +1,5 @@
 import { getSetting } from '@/lib'
+import { cloudAvailable, findCloudVoice } from './cloud'
 import { canLookUp, findRecording, recordingsAvailable } from './recordings'
 
 export function ttsSupported(): boolean {
@@ -143,7 +144,8 @@ function play(blob: Blob, text: string, lang: string, id: number, onStart?: () =
 }
 
 /**
- * Plays a native speaker's recording when there is one, the system voice otherwise. Resolves when
+ * Plays a voice from the user's AI key when it is on, else a native speaker's recording,
+ * else the system voice. Resolves when
  * the sound ends or is stopped; a new call stops the previous one. `onStart` fires when sound begins.
  * Call it synchronously from the tap: the unlock below must run inside the gesture.
  */
@@ -154,13 +156,31 @@ export function speak(text: string, lang: string, onStart?: () => void): Promise
   const id = call
   return new Promise<void>((resolve) => {
     finish = resolve
-    // Sentences and samples never have a recording: keep them inside the tap, as before.
-    if (!recordingsAvailable(lang) || !canLookUp(clean)) return say(clean, lang, id, onStart)
+    const recording = recordingsAvailable(lang) && canLookUp(clean)
+    const cloud = cloudAvailable()
+    // Nothing to fetch: speak inside the tap, as before.
+    if (!recording && !cloud) return say(clean, lang, id, onStart)
     unlock()
-    findRecording(clean, lang).then((found) => {
-      if (id !== call) return
-      if (found) play(found.blob, clean, lang, id, onStart)
-      else say(clean, lang, id, onStart)
-    })
+    // The AI voice, when the user turned it on, comes first. The recording search starts at the
+    // same time so a hung AI request doesn't add its own wait on top.
+    const rec = recording ? findRecording(clean, lang) : null
+    ;(cloud ? findCloudVoice(clean, lang) : Promise.resolve(null))
+      .then(async (blob) => (blob || !rec || id !== call ? blob : ((await rec)?.blob ?? null)))
+      .then((blob) => {
+        if (id !== call) return
+        if (blob) play(blob, clean, lang, id, onStart)
+        else say(clean, lang, id, onStart)
+      })
+      .catch(() => say(clean, lang, id, onStart))
+  })
+}
+
+/** The system voice only, for trying a voice in settings. */
+export function speakSystem(text: string, lang: string): Promise<void> {
+  stopSpeaking()
+  const id = call
+  return new Promise<void>((resolve) => {
+    finish = resolve
+    say(text, lang, id)
   })
 }
