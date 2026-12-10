@@ -34,6 +34,10 @@ const PARAMS =
   'prop=videoinfo&viprop=url|derivatives|extmetadata&viextmetadatafilter=LicenseShortName|LicenseUrl|Artist&format=json&origin=*'
 const CACHE = 'flipwise-tts'
 const NONE_TTL = 30 * 24 * 3600 * 1000
+// How long a tap waits for Commons. A slower answer is not thrown away: it lands in the cache
+// for the next tap (a cold connection on mobile easily takes longer than the warm 0.3–0.7 s).
+const WAIT = 2500
+const BACKGROUND = 15000
 
 const clean = (term: string) =>
   term
@@ -124,7 +128,7 @@ export function pickRecording(apiJson: unknown, term: string, lang: string): Rec
 }
 
 async function lookUp(term: string, lang: string): Promise<Recording | null> {
-  const signal = AbortSignal.timeout(1500)
+  const signal = AbortSignal.timeout(BACKGROUND)
   type Answer = { query?: { pages?: Record<string, Page> } }
   const get = (q: string) =>
     fetch(`${API}?${q}&${PARAMS}`, { signal }).then((r) =>
@@ -153,14 +157,14 @@ export function recordingsAvailable(lang: string): boolean {
   return typeof caches !== 'undefined' && lang in QID
 }
 
+type Found = { rec: Recording; blob: Blob }
+const inFlight = new Map<string, Promise<Found | null>>()
+
 /**
  * Cache first, then Commons. A network error or timeout returns null without remembering
  * «none»: only a successful answer with no fitting file is remembered (for 30 days).
  */
-export async function findRecording(
-  term: string,
-  lang: string,
-): Promise<{ rec: Recording; blob: Blob } | null> {
+export async function findRecording(term: string, lang: string): Promise<Found | null> {
   if (!recordingsAvailable(lang)) return null
   try {
     const cache = await caches.open(CACHE)
@@ -172,6 +176,20 @@ export async function findRecording(
       if (!e.rec && Date.now() - e.at < NONE_TTL) return null
     }
     if (!getSetting('tts.recordings', true) || !navigator.onLine || !canLookUp(term)) return null
+    const key = indexKey(term, lang)
+    let pending = inFlight.get(key)
+    if (!pending) {
+      pending = download(cache, term, lang).finally(() => inFlight.delete(key))
+      inFlight.set(key, pending)
+    }
+    return await Promise.race([pending, new Promise<null>((r) => setTimeout(r, WAIT, null))])
+  } catch {
+    return null
+  }
+}
+
+async function download(cache: Cache, term: string, lang: string): Promise<Found | null> {
+  try {
     const rec = await lookUp(term, lang)
     const at = Date.now()
     if (!rec) {
@@ -179,7 +197,7 @@ export async function findRecording(
       return null
     }
     // Played from a blob, not `audio.src = rec.src`: the service worker doesn't serve upload.wikimedia.org.
-    const res = await fetch(rec.src, { signal: AbortSignal.timeout(3000) })
+    const res = await fetch(rec.src, { signal: AbortSignal.timeout(BACKGROUND) })
     if (!res.ok) return null
     const blob = await res.blob()
     await cache.put(

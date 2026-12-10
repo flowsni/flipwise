@@ -351,9 +351,10 @@ export const ru = {
     noVoices: 'Голоса появятся, когда вы создадите наборы.',
     test: 'Проверить',
     recordings: 'Произношение носителей',
-    recordingsHint:
-      'Записи живых людей из Wikimedia Commons. Слово отправляется туда, когда вы слушаете его впервые.',
-    systemVoiceHint: 'Если записи нет, говорит системный голос',
+    recordingsHint: 'Записи живых людей из Wikimedia Commons.',
+    aiVoice: 'Голос ИИ',
+    aiVoiceHint: (provider: string) => `Фразы и слова озвучивает ${provider} по вашему ключу.`,
+    systemVoiceHint: 'Если других вариантов нет, говорит системный голос',
     recordingsAuthors: (n: number) => `Авторы записей (${n})`,
     recordingAuthor: (name: string) => `Автор: ${name}.`,
     recordingLicense: 'Лицензия',

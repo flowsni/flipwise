@@ -208,4 +208,29 @@ describe('findRecording', () => {
     vi.stubGlobal('fetch', () => Promise.reject(new TypeError('offline')))
     expect(await (await findRecording('apple', 'de'))?.blob.text()).toBe('mp3')
   })
+
+  it('stops waiting after 2.5 s but caches a late answer for the next tap', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout'] })
+    stubCache()
+    let answerNow = () => {}
+    const late = new Promise<void>((r) => {
+      answerNow = r
+    })
+    const json = answer(page('File:LL-Q188 (deu)-A-apple.wav', 1))
+    const fetchMock = vi.fn(async (url: string) => {
+      if (url.endsWith('.mp3')) return new Response('mp3')
+      await late
+      return Response.json(json)
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    const first = findRecording('apple', 'de')
+    await vi.advanceTimersByTimeAsync(2500)
+    expect(await first).toBeNull()
+    // A second tap while the search runs joins it instead of asking again.
+    const second = findRecording('apple', 'de')
+    answerNow()
+    expect((await second)?.rec.speaker).toBe('Vealhurl')
+    expect(fetchMock.mock.calls.filter(([u]) => !u.endsWith('.mp3'))).toHaveLength(1)
+    vi.useRealTimers()
+  })
 })
