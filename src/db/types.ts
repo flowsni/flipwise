@@ -56,6 +56,12 @@ export interface Progress {
   starred?: boolean
 }
 
+export interface MatchRecord {
+  deckId: string
+  pairCount: number
+  elapsedMs: number
+}
+
 export type StudyMode = 'learn' | 'test' | 'flashcards'
 
 export interface StudySession {

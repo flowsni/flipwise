@@ -1,10 +1,11 @@
-import Dexie, { type EntityTable } from 'dexie'
-import type { Card, Deck, Progress, StudySession } from './types'
+import Dexie, { type EntityTable, type Table } from 'dexie'
+import type { Card, Deck, MatchRecord, Progress, StudySession } from './types'
 
 export class FlipwiseDB extends Dexie {
   decks!: EntityTable<Deck, 'id'>
   cards!: EntityTable<Card, 'id'>
   progress!: EntityTable<Progress, 'cardId'>
+  matchRecords!: Table<MatchRecord, [string, number]>
   sessions!: EntityTable<StudySession, 'id'>
 
   constructor(name = 'flipwise') {
@@ -16,6 +17,7 @@ export class FlipwiseDB extends Dexie {
       progress: 'cardId, deckId',
       sessions: 'id, deckId',
     })
+    this.version(2).stores({ matchRecords: '[deckId+pairCount], deckId' })
   }
 }
 

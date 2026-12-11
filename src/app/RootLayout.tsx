@@ -8,7 +8,7 @@ export function RootLayout() {
   const location = useLocation()
   const outlet = useOutlet()
   const reduce = useReducedMotion()
-  const study = /\/(flashcards|learn|test)$/.test(location.pathname)
+  const study = /\/(flashcards|learn|test|match)$/.test(location.pathname)
 
   // POP = app start or the system's back/forward (iOS edge swipe), which already animated its own
   // snapshot. Swap pages in the same frame: `mode="wait"` would leave an empty frame between the

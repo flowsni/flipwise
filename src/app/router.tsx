@@ -51,6 +51,10 @@ export const router = createHashRouter([
         path: '/deck/:deckId/test',
         lazy: async () => ({ Component: (await import('@/features/test/TestPage')).TestPage }),
       },
+      {
+        path: '/deck/:deckId/match',
+        lazy: async () => ({ Component: (await import('@/features/match/MatchPage')).MatchPage }),
+      },
       { path: '*', element: <NotFound /> },
     ],
   },

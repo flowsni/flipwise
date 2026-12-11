@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import type { FlipwiseDB } from '@/db/db'
 import { LEVELS } from '@/db/types'
+import { MAX_PAIRS } from './limits'
 
 const BACKUP_VERSION = 1
 
@@ -58,15 +59,25 @@ const backupSchema = z.object({
   decks: z.array(deckSchema),
   cards: z.array(cardSchema),
   progress: z.array(progressSchema).default([]),
+  matchRecords: z
+    .array(
+      z.object({
+        deckId: z.string().min(1),
+        pairCount: z.number().int().min(2).max(MAX_PAIRS),
+        elapsedMs: z.number().nonnegative(),
+      }),
+    )
+    .default([]),
 })
 
 export type Backup = z.infer<typeof backupSchema>
 
 export async function exportAll(db: FlipwiseDB): Promise<Backup> {
-  const [decks, cards, progress] = await Promise.all([
+  const [decks, cards, progress, matchRecords] = await Promise.all([
     db.decks.toArray(),
     db.cards.toArray(),
     db.progress.toArray(),
+    db.matchRecords.toArray(),
   ])
   return {
     app: 'flipwise',
@@ -76,6 +87,7 @@ export async function exportAll(db: FlipwiseDB): Promise<Backup> {
     decks,
     cards,
     progress,
+    matchRecords,
   }
 }
 
@@ -92,6 +104,7 @@ export async function exportDeck(db: FlipwiseDB, deckId: string): Promise<Backup
     decks: [deck],
     cards,
     progress: [],
+    matchRecords: [],
   }
 }
 
@@ -115,7 +128,8 @@ export function parseBackup(text: string): Backup {
   const progress = data.progress
     .filter((p) => cardIds.has(p.cardId))
     .map((p) => ({ ...p, deckId: deckOfCard.get(p.cardId)! }))
-  return { ...data, cards, progress }
+  const matchRecords = data.matchRecords.filter((row) => deckIds.has(row.deckId))
+  return { ...data, cards, progress, matchRecords }
 }
 
 export function backupFileName(backup: Backup): string {

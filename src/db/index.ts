@@ -21,6 +21,7 @@ export {
   useDeckSummaries,
   useHardCards,
 } from './hooks'
+export { getMatchBest, saveMatchBest } from './matchRecords'
 export {
   isMastered,
   overrideWrong,

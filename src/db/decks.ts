@@ -1,6 +1,6 @@
 import { newId } from '@/lib/ids'
 import { db } from './db'
-import type { Card, Deck, Level, Progress, StudySession } from './types'
+import type { Card, Deck, Level, MatchRecord, Progress, StudySession } from './types'
 
 export interface DeckInput {
   title: string
@@ -21,6 +21,7 @@ export interface DeckSnapshot {
   cards: Card[]
   progress: Progress[]
   sessions: StudySession[]
+  matchRecords: MatchRecord[]
 }
 
 export async function createDeck(input: DeckInput, cards: CardInput[] = []): Promise<string> {
@@ -127,20 +128,26 @@ export async function deleteCards(ids: string[]): Promise<void> {
 }
 
 export async function deleteDeck(deckId: string): Promise<DeckSnapshot> {
-  return db.transaction('rw', [db.decks, db.cards, db.progress, db.sessions], async () => {
-    const deck = await db.decks.get(deckId)
-    const snapshot: DeckSnapshot = {
-      decks: deck ? [deck] : [],
-      cards: await db.cards.where('deckId').equals(deckId).toArray(),
-      progress: await db.progress.where('deckId').equals(deckId).toArray(),
-      sessions: await db.sessions.where('deckId').equals(deckId).toArray(),
-    }
-    await db.decks.delete(deckId)
-    await db.cards.where('deckId').equals(deckId).delete()
-    await db.progress.where('deckId').equals(deckId).delete()
-    await db.sessions.where('deckId').equals(deckId).delete()
-    return snapshot
-  })
+  return db.transaction(
+    'rw',
+    [db.decks, db.cards, db.progress, db.sessions, db.matchRecords],
+    async () => {
+      const deck = await db.decks.get(deckId)
+      const snapshot: DeckSnapshot = {
+        decks: deck ? [deck] : [],
+        cards: await db.cards.where('deckId').equals(deckId).toArray(),
+        progress: await db.progress.where('deckId').equals(deckId).toArray(),
+        sessions: await db.sessions.where('deckId').equals(deckId).toArray(),
+        matchRecords: await db.matchRecords.where('deckId').equals(deckId).toArray(),
+      }
+      await db.decks.delete(deckId)
+      await db.cards.where('deckId').equals(deckId).delete()
+      await db.progress.where('deckId').equals(deckId).delete()
+      await db.sessions.where('deckId').equals(deckId).delete()
+      await db.matchRecords.where('deckId').equals(deckId).delete()
+      return snapshot
+    },
+  )
 }
 
 export async function deleteCard(cardId: string): Promise<DeckSnapshot> {
@@ -154,17 +161,23 @@ export async function deleteCard(cardId: string): Promise<DeckSnapshot> {
       cards: card ? [card] : [],
       progress: progress ? [progress] : [],
       sessions: [],
+      matchRecords: [],
     }
   })
 }
 
 export async function restoreSnapshot(s: DeckSnapshot): Promise<void> {
-  await db.transaction('rw', [db.decks, db.cards, db.progress, db.sessions], async () => {
-    await db.decks.bulkPut(s.decks)
-    await db.cards.bulkPut(s.cards)
-    await db.progress.bulkPut(s.progress)
-    await db.sessions.bulkPut(s.sessions)
-  })
+  await db.transaction(
+    'rw',
+    [db.decks, db.cards, db.progress, db.sessions, db.matchRecords],
+    async () => {
+      await db.decks.bulkPut(s.decks)
+      await db.cards.bulkPut(s.cards)
+      await db.progress.bulkPut(s.progress)
+      await db.sessions.bulkPut(s.sessions)
+      await db.matchRecords.bulkPut(s.matchRecords)
+    },
+  )
 }
 
 export function getDeckCards(deckId: string): Promise<Card[]> {

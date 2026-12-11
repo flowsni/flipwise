@@ -17,13 +17,14 @@ const deck = (id: string) => ({
 })
 
 async function rows() {
-  const { decks, cards, progress } = await exportAll(db)
-  return { decks, cards, progress, sessions: await db.sessions.toArray() }
+  const { decks, cards, progress, matchRecords } = await exportAll(db)
+  return { decks, cards, progress, matchRecords, sessions: await db.sessions.toArray() }
 }
 
 beforeEach(async () => {
   db = new FlipwiseDB(`backup-safety-${n++}`)
   await db.decks.add(deck('old'))
+  await db.matchRecords.add({ deckId: 'old', pairCount: 6, elapsedMs: 9000 })
   await db.cards.add({
     id: 'old-card',
     deckId: 'old',
@@ -95,10 +96,11 @@ async function replace() {
 }
 
 describe('replacement and undo', () => {
-  it('restores all four tables, including Learn and Test sessions', async () => {
+  it('restores study sessions and personal records with the original decks', async () => {
     const before = await rows()
     const undo = await replace()
     expect(await db.sessions.count()).toBe(0)
+    expect(await db.matchRecords.count()).toBe(0)
     expect((await db.decks.toArray()).map((d) => d.id)).toEqual(['new'])
     expect(await undo()).toBe(true)
     expect(await rows()).toEqual(before)
@@ -118,13 +120,15 @@ describe('replacement and undo', () => {
     expect(result.status).toBe('imported')
   })
 
-  it.each(['decks', 'cards', 'progress', 'sessions'] as const)(
+  it.each(['decks', 'cards', 'progress', 'sessions', 'matchRecords'] as const)(
     'refuses undo after a %s row is added',
     async (table) => {
       const undo = await replace()
       if (table === 'decks') await db.decks.add(deck('extra'))
       if (table === 'cards') await db.cards.put({ ...file.cards[0]!, id: 'extra' })
       if (table === 'progress') await db.progress.put({ ...file.progress[0]!, cardId: 'extra' })
+      if (table === 'matchRecords')
+        await db.matchRecords.add({ deckId: 'new', pairCount: 3, elapsedMs: 6000 })
       if (table === 'sessions')
         await db.sessions.put({
           id: 'new:test',
@@ -179,7 +183,7 @@ describe('replacement and undo', () => {
     },
   )
 
-  it.each(['decks', 'cards', 'progress', 'sessions'] as const)(
+  it.each(['decks', 'cards', 'progress', 'sessions', 'matchRecords'] as const)(
     'rolls back undo when restoring %s fails',
     async (table) => {
       const undo = await replace()
@@ -226,6 +230,14 @@ describe('adding a backup', () => {
     expect(await db.cards.count()).toBe(1)
   })
 
+  it('imports a hand-edited file that repeats a match record', async () => {
+    const row = { deckId: 'new', pairCount: 2, elapsedMs: 5000 }
+    file = { ...file, matchRecords: [{ ...row, elapsedMs: 4000 }, row] }
+    await replace()
+    expect(await db.decks.count()).toBe(1)
+    expect(await db.matchRecords.toArray()).toEqual([{ ...row, elapsedMs: 4000 }])
+  })
+
   it('creates copies only after explicit consent, preserving card and progress relations', async () => {
     const backup = await exportAll(db)
     const before = await rows()
@@ -238,6 +250,7 @@ describe('adding a backup', () => {
     ).toMatchObject({ status: 'imported', count: 1 })
     const copy = (await db.decks.toArray()).find((d) => d.id !== 'old')!
     const card = (await db.cards.where('deckId').equals(copy.id).toArray())[0]!
+    expect((await db.matchRecords.get([copy.id, 6]))?.elapsedMs).toBe(9000)
     expect(card.id).not.toBe('old-card')
     expect((await db.progress.get(card.id))?.deckId).toBe(copy.id)
   })

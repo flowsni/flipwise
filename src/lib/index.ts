@@ -31,7 +31,7 @@ export type {
 export { guessOptions, oneLine, parseImport } from './importParser'
 export type { Language } from './languages'
 export { englishLanguageName, LANGUAGES, languageName, speechSample } from './languages'
-export { MAX_CARDS, MAX_TITLE } from './limits'
+export { MAX_CARDS, MAX_PAIRS, MAX_TITLE } from './limits'
 export type { SearchGroup, SearchHit } from './search'
 export {
   groupByDeck,
