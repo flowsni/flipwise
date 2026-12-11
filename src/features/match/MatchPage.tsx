@@ -9,6 +9,8 @@ import { t } from '@/i18n/ru'
 import { MatchBoard } from './MatchBoard'
 import { elapsedMs, type MatchRound, pickTile, prepareTiles, startRound } from './matchEngine'
 
+const FINISH_DELAY = 450
+
 export function MatchPage() {
   const { deckId } = useParams()
   const deck = useDeck(deckId)
@@ -61,11 +63,18 @@ function Match({ deck, cards }: { deck: Deck; cards: Card[] }) {
   }, [])
   const resultTitle = useRef<HTMLHeadingElement>(null)
   const finishedAt = round?.finishedAt
+  // The board stays a moment after the last pair, so that pair shows green like the others.
+  const [revealedAt, setRevealedAt] = useState<number | null>(null)
   useEffect(() => {
-    if (finishedAt != null) resultTitle.current?.focus()
+    if (finishedAt == null) return
+    const timer = setTimeout(() => setRevealedAt(finishedAt), FINISH_DELAY)
+    return () => clearTimeout(timer)
   }, [finishedAt])
+  useEffect(() => {
+    if (revealedAt != null) resultTitle.current?.focus()
+  }, [revealedAt])
   const count = (round?.tiles ?? initialTiles).length / 2
-  const playing = round !== null && round.finishedAt === null
+  const playing = round !== null && (finishedAt == null || revealedAt !== finishedAt)
   const start = () => {
     const tiles = round ? prepareTiles(cards) : initialTiles
     setRound(tiles.length >= 4 ? startRound(tiles, Date.now()) : null)

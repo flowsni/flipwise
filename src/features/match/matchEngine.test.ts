@@ -78,9 +78,9 @@ describe('pickTile', () => {
   it('deselects the same tile, charges each mistake once and accepts the next pick immediately', () => {
     let round = startRound(tiles, 0)
     for (const index of [1, 1, 0, 2]) round = pickTile(round, index, 100)
-    expect(round.lastPickWasError).toBe(true)
+    expect(round.wrong).toEqual([0, 2])
     round = pickTile(round, 3, 100)
-    expect(round.lastPickWasError).toBe(false)
+    expect(round.wrong).toBeNull()
     expect(round).toMatchObject({ selected: 3, errors: 1, matched: [], finishedAt: null })
     expect(elapsedMs(round, 200)).toBe(1200)
     round = pickTile(round, 2, 1250)

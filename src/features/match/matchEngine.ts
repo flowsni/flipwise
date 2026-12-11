@@ -15,7 +15,8 @@ export interface MatchRound {
   selected: number | null
   matched: string[]
   errors: number
-  lastPickWasError: boolean
+  // The two tiles of the last attempt when it was a mistake; cleared by the next pick.
+  wrong: readonly [number, number] | null
 }
 
 function visibleKey(text: string): string {
@@ -101,22 +102,22 @@ export function startRound(tiles: MatchTile[], now: number): MatchRound {
     selected: null,
     matched: [],
     errors: 0,
-    lastPickWasError: false,
+    wrong: null,
   }
 }
 
 export function pickTile(round: MatchRound, index: number, now: number): MatchRound {
   const tile = round.tiles[index]
   if (!tile || round.finishedAt !== null || round.matched.includes(tile.cardId)) return round
-  if (round.selected === index) return { ...round, selected: null, lastPickWasError: false }
-  if (round.selected === null) return { ...round, selected: index, lastPickWasError: false }
+  if (round.selected === index) return { ...round, selected: null, wrong: null }
+  if (round.selected === null) return { ...round, selected: index, wrong: null }
   const first = round.tiles[round.selected]!
   if (first.cardId !== tile.cardId || first.side === tile.side) {
-    return { ...round, selected: null, errors: round.errors + 1, lastPickWasError: true }
+    return { ...round, selected: null, errors: round.errors + 1, wrong: [round.selected, index] }
   }
   const matched = [...round.matched, tile.cardId]
   const finishedAt = matched.length * 2 === round.tiles.length ? now : null
-  return { ...round, selected: null, matched, finishedAt, lastPickWasError: false }
+  return { ...round, selected: null, matched, finishedAt, wrong: null }
 }
 
 export function elapsedMs(round: MatchRound, now: number): number {
