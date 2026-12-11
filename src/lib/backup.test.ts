@@ -61,14 +61,18 @@ describe('backup', () => {
     expect(parsed.progress).toHaveLength(1)
   })
 
-  it('keeps favourites in a full backup but not in a shared deck', async () => {
+  it('keeps favourites and personal records in a full backup but not in a shared deck', async () => {
     await db.progress.update('c1', { starred: true })
+    const record = { deckId: 'd1', pairCount: 2, elapsedMs: 4242 }
+    await db.matchRecords.add(record)
     const parsed = parseBackup(JSON.stringify(await exportAll(db)))
     expect(parsed.progress[0]!.starred).toBe(true)
     await importBackup(db, parsed, { mode: 'replace', expectedDeckCount: 1 })
     expect((await db.progress.get('c1'))?.starred).toBe(true)
+    expect(await db.matchRecords.toArray()).toEqual([record])
     const shared = parseBackup(JSON.stringify(await exportDeck(db, 'd1')))
     expect(shared.progress).toEqual([])
+    expect(shared.matchRecords).toEqual([])
   })
 
   it('keeps the level and translation of generated examples', async () => {

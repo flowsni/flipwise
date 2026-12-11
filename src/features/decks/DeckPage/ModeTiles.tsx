@@ -8,6 +8,7 @@ import {
   IconCards,
   IconChevronRight,
   IconClipboard,
+  IconShuffle,
   MotionLink,
   pressProps,
   tones,
@@ -33,7 +34,7 @@ export function ModeTiles({
 }) {
   const enough = cardCount >= 2
   return (
-    <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
       <ModeTile
         to="flashcards"
         deckId={deckId}
@@ -69,6 +70,15 @@ export function ModeTiles({
         session={testSession}
         sessionText={(s) => t.deck.testProgress(s.done, s.total)}
         restartLabel={t.deck.restartTest}
+      />
+      <ModeTile
+        to="match"
+        deckId={deckId}
+        icon={<IconShuffle />}
+        title={t.match.title}
+        hint={enough ? t.match.hint : t.deck.needCards(2)}
+        tone="mint"
+        disabled={!enough}
       />
     </div>
   )
@@ -117,7 +127,7 @@ function ModeTile({
   sessionText,
   restartLabel,
 }: {
-  to: StudyMode
+  to: StudyMode | 'match'
   deckId: string
   icon: ReactNode
   title: string
